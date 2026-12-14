@@ -9,6 +9,8 @@ import { bad, forbidden, unauthorized, notFound } from '../errors.js';
 import { getSettings, setSetting, DEFAULT_SETTINGS, SettingKey } from '../settings.js';
 import { tickSegment } from '../queue.js';
 import { verifyPayment } from '../payments/service.js';
+import { sendEmail, sendSms } from '../dispatch/providers.js';
+import { normaliseContact } from '../text.js';
 
 type Role = 'owner' | 'operator' | 'moderator';
 interface Admin { id: string; name: string; email: string; role: Role }
@@ -333,6 +335,27 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/api/admin/health', async (req) => {
     await requireAdmin(req, OPS);
     return { events: await many(pool, 'SELECT * FROM system_events ORDER BY created_at DESC LIMIT 200') };
+  });
+
+  // Owner-only check that the email/SMS keys work, before the midnight dispatch depends on them.
+  app.post('/api/admin/delivery-test', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
+    const a = await requireAdmin(req, OWNER);
+    const b = parse(z.object({ channel: z.enum(['email', 'sms']), to: z.string().trim().min(3).max(254) }), req.body);
+    const to = normaliseContact(b.channel === 'email' ? 'email' : 'phone', b.to);
+    if (!to) throw bad('invalid_contact', b.channel === 'email' ? 'Enter a valid email address.' : 'Enter a valid phone number.');
+    const provider = b.channel === 'email' ? config.email.provider : config.sms.provider;
+    const text = 'This is a delivery test from The Last Wish admin. If you received it, private messages can be delivered.';
+    try {
+      const r = b.channel === 'email'
+        ? await sendEmail(to, 'The Last Wish delivery test', `<p>${text}</p>`, text, `delivery-test-${randomToken(8)}`)
+        : await sendSms(to, text);
+      await audit(pool, a, 'delivery.test', 'delivery', b.channel, null, null, { provider, ok: true });
+      return { ok: true, provider, providerReference: r.providerReference,
+        note: provider === 'console' ? 'The provider is still "console", so nothing was really sent. It was only written to the server log.' : 'Sent. Check the inbox or phone.' };
+    } catch (e: any) {
+      await audit(pool, a, 'delivery.test', 'delivery', b.channel, null, null, { provider, ok: false, error: e.message });
+      return { ok: false, provider, error: e.message };
+    }
   });
 
   app.get('/api/admin/reports', async (req) => {

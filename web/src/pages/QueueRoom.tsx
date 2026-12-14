@@ -54,9 +54,11 @@ export function QueueRoom() {
   useEffect(() => {
     load();
     const fast = st?.status === 'called' || st?.displayStatus === 'almost' || st?.status === 'writing';
-    const id = setInterval(load, fast ? 2000 : 5000);
+    // Far back in the line, refresh less often: a turn takes at least a minute, so 15 s is plenty.
+    const far = st?.status === 'waiting' && (st?.peopleAhead ?? 0) > 8;
+    const id = setInterval(load, fast ? 2000 : far ? 15000 : 5000);
     return () => clearInterval(id);
-  }, [load, st?.status, st?.displayStatus]);
+  }, [load, st?.status, st?.displayStatus, (st?.peopleAhead ?? 0) > 8]);
 
   const enter = async () => {
     setBusy(true); setError('');

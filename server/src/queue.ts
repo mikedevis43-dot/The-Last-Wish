@@ -118,19 +118,21 @@ export async function entryForParticipant(db: Db, entryId: string, participantId
 
 export async function queueStatus(entryId: string, participantId: string) {
   // Opportunistically advance the segment so status is fresh even between worker ticks.
-  const pre = await entryForParticipant(pool, entryId, participantId);
-  await tx((c) => tickSegment(c, pre.segment_id, { skipLocked: true }));
-  const e = (await one<QueueEntry>(pool, 'SELECT * FROM world_queue_entries WHERE id=$1', [entryId]))!;
+  const countAhead = async (x: QueueEntry) => x.status !== 'waiting' ? 0 : (await one(pool,
+    `SELECT COUNT(*)::int AS n FROM world_queue_entries
+     WHERE segment_id=$1 AND (status IN ('called','writing') OR (status='waiting' AND position_in_segment < $2))`,
+    [x.segment_id, x.position_in_segment])).n as number;
+  let e = await entryForParticipant(pool, entryId, participantId);
+  let ahead = await countAhead(e);
+  // Opportunistically advance the segment so status is fresh between worker ticks, but only for
+  // people at or near the front: far-back polls stay read-only, which keeps the server light at scale.
+  if (e.status === 'called' || e.status === 'writing' || (e.status === 'waiting' && ahead <= 2)) {
+    await tx((c) => tickSegment(c, e.segment_id, { skipLocked: true }));
+    e = (await one<QueueEntry>(pool, 'SELECT * FROM world_queue_entries WHERE id=$1', [entryId]))!;
+    ahead = await countAhead(e);
+  }
   const s = await getSettings();
   const seg = await one(pool, 'SELECT segment_number, status, capacity, allocated FROM world_queue_segments WHERE id=$1', [e.segment_id]);
-  let ahead = 0;
-  if (e.status === 'waiting') {
-    const r = await one(pool,
-      `SELECT COUNT(*)::int AS n FROM world_queue_entries
-       WHERE segment_id=$1 AND (status IN ('called','writing') OR (status='waiting' AND position_in_segment < $2))`,
-      [e.segment_id, e.position_in_segment]);
-    ahead = r.n;
-  }
   // Rough estimate: each turn uses the base writing time plus some of the grace period.
   const perTurn = s.world_session_seconds + Math.round(s.grace_period_seconds / 4);
   const session = e.session_id ? await one(pool, 'SELECT id, status, started_at, expires_at, extension_hold_until FROM sessions WHERE id=$1', [e.session_id]) : null;

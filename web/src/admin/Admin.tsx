@@ -98,7 +98,7 @@ function Dashboard({ me, onOut }: { me: Me; onOut: () => void }) {
         {tab === 'Settings' && <Settings canEdit={me.role === 'owner'} />}
         {tab === 'Reports' && <Reports />}
         {tab === 'Audit' && <Audit />}
-        {tab === 'Health' && <Health />}
+        {tab === 'Health' && <Health isOwner={me.role === 'owner'} />}
       </div>
     </section>
   );
@@ -336,8 +336,37 @@ function Audit() {
       <td className="small">{l.previous_value !== null ? JSON.stringify(l.previous_value) : ''}{l.new_value !== null ? ` → ${JSON.stringify(l.new_value)}` : ''}</td></tr>)}</tbody></table></div>;
 }
 
-function Health() {
+function DeliveryTest() {
+  const [channel, setChannel] = useState<'email' | 'sms'>('email');
+  const [to, setTo] = useState('');
+  const [result, setResult] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setResult('');
+    try {
+      const r = await A<any>('POST', '/api/admin/delivery-test', { channel, to });
+      setResult(r.ok ? `${r.provider}: ${r.note}` : `${r.provider} failed: ${r.error}`);
+    } catch (err) { setResult(err instanceof ApiError ? err.message : 'Test failed.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="card stack" onSubmit={run} style={{ marginBottom: '1rem' }}>
+      <h3 style={{ margin: 0 }}>Delivery test</h3>
+      <p className="small muted">Sends one test message with the current email or SMS provider. Owner only.</p>
+      <div className="row">
+        <select value={channel} onChange={(e) => setChannel(e.target.value as 'email' | 'sms')} aria-label="Channel">
+          <option value="email">Email</option><option value="sms">SMS</option>
+        </select>
+        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder={channel === 'email' ? 'you@example.com' : '07XX XXX XXX'} aria-label="Send to" required />
+        <button className="btn sm" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send test'}</button>
+      </div>
+      {result && <p className="small" role="status">{result}</p>}
+    </form>
+  );
+}
+
+function Health({ isOwner }: { isOwner: boolean }) {
   const { data } = useLoad<any>('/api/admin/health', 15_000);
-  return <div className="tablewrap"><table><thead><tr><th>When</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
-    <tbody>{data?.events.map((e: any) => <tr key={e.id}><td>{fmt(e.created_at)}</td><td>{e.level}</td><td>{e.source}</td><td>{e.message}{e.detail ? <div className="small muted">{JSON.stringify(e.detail)}</div> : null}</td></tr>)}</tbody></table></div>;
+  return <>{isOwner && <DeliveryTest />}<div className="tablewrap"><table><thead><tr><th>When</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
+    <tbody>{data?.events.map((e: any) => <tr key={e.id}><td>{fmt(e.created_at)}</td><td>{e.level}</td><td>{e.source}</td><td>{e.message}{e.detail ? <div className="small muted">{JSON.stringify(e.detail)}</div> : null}</td></tr>)}</tbody></table></div></>;
 }

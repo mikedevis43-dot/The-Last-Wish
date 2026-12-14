@@ -290,6 +290,6 @@ export async function reconcilePending() {
   const rows = await many(pool,
     `SELECT id FROM payments WHERE status='pending' AND created_at > now() - interval '7 hours'
        AND (last_checked_at IS NULL OR last_checked_at < now() - interval '45 seconds')
-     ORDER BY created_at LIMIT 50`);
+     ORDER BY last_checked_at NULLS FIRST, created_at LIMIT 50`);
   for (const r of rows) await verifyPayment(r.id, 'reconcile').catch(() => {});
 }
