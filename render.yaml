@@ -44,7 +44,15 @@ services:
         value: osGQ364R49cXKeOYSpaOnT++rHs=
       # 'console' only logs messages. Switch to 'brevo' (free, BREVO_API_KEY) or 'resend' (needs own domain) before 31 Dec.
       - key: EMAIL_PROVIDER
-        value: brevo
+        value: smtp # Gmail SMTP with a Google app password (Brevo needed an SMS code that never arrived)
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        value: mikedevis43@gmail.com
+      - key: SMTP_PASS
+        sync: false # Google app password, pasted by Baron
       - key: BREVO_API_KEY
         sync: false # API key (xkeysib-...) or SMTP key (xsmtpsib-...)
       - key: BREVO_SMTP_LOGIN

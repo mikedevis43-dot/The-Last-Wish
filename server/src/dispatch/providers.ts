@@ -13,6 +13,7 @@ export async function sendEmail(to: string, subject: string, html: string, text:
     console.log(`[email:console] to=${to} subject=${subject}\n${text}`);
     return { providerReference: `console-${idempotencyKey}` };
   }
+  if (config.email.provider === 'smtp') return sendSmtp(genericSmtp(), 'SMTP', to, subject, html, text, idempotencyKey);
   if (config.email.provider === 'brevo') return sendBrevo(to, subject, html, text, idempotencyKey);
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -42,7 +43,7 @@ export function parseFrom(from: string): { name: string; email: string } {
 /** Email via Brevo's transactional API (free plan, sender verified in Brevo). */
 async function sendBrevo(to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
   // An SMTP key (xsmtpsib-...) only works on Brevo's SMTP relay, not the HTTP API.
-  if (config.email.brevoKey.startsWith('xsmtpsib-')) return sendBrevoSmtp(to, subject, html, text, idempotencyKey);
+  if (config.email.brevoKey.startsWith('xsmtpsib-')) return sendSmtp(brevoSmtp(), 'Brevo SMTP', to, subject, html, text, idempotencyKey);
   const res = await fetch(`${process.env.BREVO_BASE_URL ?? 'https://api.brevo.com'}/v3/smtp/email`, {
     method: 'POST',
     headers: { 'api-key': config.email.brevoKey, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -66,6 +67,21 @@ async function sendBrevo(to: string, subject: string, html: string, text: string
 }
 
 let smtp: nodemailer.Transporter | null = null;
+/** Any SMTP server, e.g. Gmail: SMTP_HOST=smtp.gmail.com SMTP_PORT=465 SMTP_USER=<gmail> SMTP_PASS=<Google app password>. */
+function genericSmtp() {
+  const port = Number(process.env.SMTP_PORT ?? 465);
+  smtp ??= nodemailer.createTransport({
+    host: process.env.SMTP_HOST ?? 'smtp.gmail.com',
+    port,
+    secure: port === 465,
+    auth: { user: process.env.SMTP_USER ?? '', pass: (process.env.SMTP_PASS ?? '').replace(/\s+/g, '') },
+    pool: true,
+    maxConnections: 2,
+    connectionTimeout: 15000,
+    socketTimeout: 20000,
+  });
+  return smtp;
+}
 function brevoSmtp() {
   smtp ??= nodemailer.createTransport({
     host: process.env.BREVO_SMTP_HOST ?? 'smtp-relay.brevo.com',
@@ -80,17 +96,18 @@ function brevoSmtp() {
   return smtp;
 }
 
-async function sendBrevoSmtp(to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
+async function sendSmtp(transport: nodemailer.Transporter, label: string, to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
   const from = parseFrom(config.email.from);
   try {
-    const info = await brevoSmtp().sendMail({
+    const info = await transport.sendMail({
       from: { name: from.name, address: from.email }, to, subject, html, text,
       headers: { 'X-Last-Wish-Job': idempotencyKey },
     });
     return { providerReference: info.messageId ?? null };
   } catch (e: any) {
     const code = Number(e?.responseCode ?? 0);
-    const msg = `Brevo SMTP ${code || e?.code || ''}: ${String(e?.response ?? e?.message ?? 'error').slice(0, 200)}`;
+    const msg = `${label} ${code || e?.code || ''}: ${String(e?.response ?? e?.message ?? 'error').slice(0, 200)}`;
+    if (/5\.4\.5|limit exceeded|quota/i.test(msg)) throw new RateLimitedError(msg); // Gmail's daily cap is a 550 5.4.5
     if (code >= 550 && code <= 553) throw new PermanentSendError(msg); // recipient rejected
     if (code >= 400 && code < 500) throw new RateLimitedError(msg); // deferred, usually the daily cap
     throw new Error(msg);

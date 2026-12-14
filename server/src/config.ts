@@ -28,7 +28,7 @@ export const config = {
     paystackSecret: process.env.PAYSTACK_SECRET_KEY ?? '',
   },
   email: {
-    provider: (process.env.EMAIL_PROVIDER ?? 'console') as 'resend' | 'brevo' | 'console',
+    provider: (process.env.EMAIL_PROVIDER ?? 'console') as 'resend' | 'brevo' | 'smtp' | 'console',
     resendKey: process.env.RESEND_API_KEY ?? '',
     brevoKey: process.env.BREVO_API_KEY ?? '',
     from: process.env.EMAIL_FROM ?? 'The Last Wish <wishes@example.com>',
