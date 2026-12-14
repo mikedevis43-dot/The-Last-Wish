@@ -2,7 +2,10 @@ import { config } from '../config.js';
 import { pool, one, many, logSystem } from '../db.js';
 import { decrypt } from '../crypto.js';
 import { getSettings } from '../settings.js';
-import { sendEmail, sendSms, PermanentSendError } from './providers.js';
+import { sendEmail, sendSms, PermanentSendError, RateLimitedError } from './providers.js';
+
+/** How long to wait after a provider says we hit its quota (free email plans cap sends per day). */
+const RATE_LIMIT_WAIT_SECONDS = 1800;
 
 const BACKOFF_SECONDS = [30, 120, 300, 900, 1800, 3600];
 
@@ -49,7 +52,15 @@ export async function runDispatchBatch(): Promise<number> {
        ORDER BY scheduled_at, created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
      RETURNING *`, [s.dispatch_batch_size]);
 
+  const rateLimited = new Set<string>();
   for (const job of jobs) {
+    if (rateLimited.has(job.channel)) {
+      // The provider already refused this batch for quota: put the rest back untouched.
+      await pool.query(
+        `UPDATE dispatch_jobs SET status='retry', attempts=GREATEST(attempts-1,0), locked_at=NULL, next_attempt_at=now() + make_interval(secs => $2::int), updated_at=now() WHERE id=$1`,
+        [job.id, RATE_LIMIT_WAIT_SECONDS]);
+      continue;
+    }
     const m = await one(pool, 'SELECT * FROM personal_messages WHERE id=$1', [job.message_id]);
     await pool.query("UPDATE personal_messages SET dispatch_status='processing', updated_at=now() WHERE id=$1", [m.id]);
     try {
@@ -70,6 +81,16 @@ export async function runDispatchBatch(): Promise<number> {
       await pool.query("UPDATE personal_messages SET dispatch_status='sent_to_provider', sent_at=now(), updated_at=now() WHERE id=$1", [m.id]);
       await pool.query('INSERT INTO dispatch_attempts(job_id, attempt, outcome, provider_reference) VALUES ($1,$2,$3,$4)', [job.id, job.attempts, 'sent', result.providerReference]);
     } catch (e: any) {
+      if (e instanceof RateLimitedError) {
+        // Not the message's fault: give the attempt back and try again later.
+        await pool.query(
+          `UPDATE dispatch_jobs SET status='retry', attempts=GREATEST(attempts-1,0), last_error=$2, locked_at=NULL, next_attempt_at=now() + make_interval(secs => $3::int), updated_at=now() WHERE id=$1`,
+          [job.id, String(e.message).slice(0, 500), RATE_LIMIT_WAIT_SECONDS]);
+        await pool.query("UPDATE personal_messages SET dispatch_status='pending_dispatch', updated_at=now() WHERE id=$1", [m.id]);
+        await pool.query('INSERT INTO dispatch_attempts(job_id, attempt, outcome, error) VALUES ($1,$2,$3,$4)', [job.id, job.attempts, 'retry', String(e.message).slice(0, 500)]);
+        rateLimited.add(job.channel);
+        continue;
+      }
       const permanent = e instanceof PermanentSendError;
       const exhausted = job.attempts >= s.dispatch_max_attempts;
       const status = permanent || exhausted ? 'failed' : 'retry';

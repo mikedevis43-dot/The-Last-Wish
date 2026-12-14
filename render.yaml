@@ -42,9 +42,11 @@ services:
         value: qkio1BGGYAXTu2JOfm7XSXNruoZsrqEW
       - key: PESAPAL_CONSUMER_SECRET
         value: osGQ364R49cXKeOYSpaOnT++rHs=
-      # 'console' only logs messages. Switch to 'resend' once RESEND_API_KEY is set (before 31 Dec).
+      # 'console' only logs messages. Switch to 'brevo' (free, BREVO_API_KEY) or 'resend' (needs own domain) before 31 Dec.
       - key: EMAIL_PROVIDER
         value: console
+      - key: BREVO_API_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
