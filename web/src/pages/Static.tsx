@@ -1,3 +1,4 @@
+import { PAYMENT_PROVIDER_NAME } from '../lib/api';
 import { Link } from 'react-router-dom';
 import { Story } from '../components/Story';
 import { Choices } from '../components/Choices';
@@ -64,7 +65,7 @@ export function Terms() {
       <h2>The service</h2>
       <p>The Last Wish lets you buy timed writing sessions: a turn in the World Queue or a Personal Messages room. Prices are shown in Kenyan Shillings before you pay.</p>
       <h2>Payments</h2>
-      <p>Payments are processed by Pesapal. A session, queue number, extension or switch is only granted after Pesapal confirms your payment to us. Unused time is not refunded or transferred, including when you switch experiences. If a confirmed payment cannot be applied (for example, an extension confirmed after your session ended), contact us with your payment reference.</p>
+      <p>Payments are processed by {PAYMENT_PROVIDER_NAME}. A session, queue number, extension or switch is only granted after {PAYMENT_PROVIDER_NAME} confirms your payment to us. Unused time is not refunded or transferred, including when you switch experiences. If a confirmed payment cannot be applied (for example, an extension confirmed after your session ended), contact us with your payment reference.</p>
       <h2>Queue</h2>
       <p>Queue numbers are allocated in order by our server. Waiting times are estimates. If you do not enter your writing room within the grace period after being called, your turn is skipped.</p>
       <h2>Your content</h2>
@@ -86,7 +87,7 @@ export function Privacy() {
         <li>An anonymous participant reference stored in your browser. No account, name or verification is required.</li>
         <li>For private messages: the recipient’s name, their email or phone number, your message and an optional signature. These are encrypted when stored.</li>
         <li>For World Queue messages: your message, the category, and only if you choose, a display name and country.</li>
-        <li>For payments: the amount, purpose, status and Pesapal references. The phone number or email you enter at checkout is passed to Pesapal for your receipt and is not stored by us.</li>
+        <li>For payments: the amount, purpose, status and {PAYMENT_PROVIDER_NAME} references. The phone number or email you enter at checkout is passed to {PAYMENT_PROVIDER_NAME} for your receipt and is not stored by us.</li>
       </ul>
       <h2>How we use it</h2>
       <p>To run your session and the queue, to deliver your private messages at the new year, to publish World Queue messages you agreed to share after review, and to keep financial records.</p>

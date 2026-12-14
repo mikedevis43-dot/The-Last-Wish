@@ -11,10 +11,18 @@ export function PaymentReturn() {
   const navigate = useNavigate();
   const paymentId = params.get('payment') ?? sessionStorage.getItem('lw.pendingPayment') ?? '';
   const inFrame = window.self !== window.top;
-  const [msg, setMsg] = useState('Confirming your payment with Pesapal…');
+  // Opened as a separate checkout tab by our own page: hand back to it and close.
+  const opener = (() => { try { return window.opener && window.opener.location.origin === window.location.origin ? window.opener as Window : null; } catch { return null; } })();
+  const [msg, setMsg] = useState('Confirming your payment…');
 
   useEffect(() => {
     if (inFrame) { window.parent.postMessage({ type: 'lw-payment-return', paymentId }, window.location.origin); setMsg('Payment page finished. Returning…'); return; }
+    if (opener) {
+      opener.postMessage({ type: 'lw-payment-return', paymentId }, window.location.origin);
+      setMsg('Payment page finished. You can close this tab and go back to The Last Wish.');
+      setTimeout(() => window.close(), 800);
+      return;
+    }
     if (!paymentId) { setMsg('We could not find a payment to check.'); return; }
     let stop = false; let tries = 0;
     const tick = async () => {
@@ -30,7 +38,7 @@ export function PaymentReturn() {
         }
         if (['failed', 'cancelled', 'invalid', 'mismatch', 'reversed'].includes(p.status)) { setMsg('The payment was not completed. Nothing was unlocked.'); return; }
       } catch (e) { if (e instanceof ApiError && e.status === 404) { setMsg('Payment not found.'); return; } }
-      if (tries > 40) { setMsg('Still waiting for confirmation from Pesapal. If you were charged, your access will appear on the Enter page once it is confirmed.'); return; }
+      if (tries > 40) { setMsg('Still waiting for payment confirmation. If you were charged, your access will appear on the Enter page once it is confirmed.'); return; }
       setTimeout(tick, 3000);
     };
     tick();

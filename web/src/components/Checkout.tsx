@@ -20,6 +20,9 @@ interface Props {
 }
 
 const BILLING_KEY = 'lw.billing';
+/** Which checkout the server uses. Set at build time; the server's answer decides in the end. */
+const PROVIDER = (import.meta.env.VITE_PAYMENT_PROVIDER as string | undefined) ?? 'pesapal';
+const PROVIDER_NAME = PROVIDER === 'paystack' ? 'Paystack' : 'Pesapal';
 const TERMINAL = ['completed', 'failed', 'cancelled', 'reversed', 'invalid', 'mismatch'];
 
 /**
@@ -33,6 +36,7 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
   const [step, setStep] = useState<'details' | 'starting' | 'paying' | 'confirming' | 'failed'>('details');
   const [error, setError] = useState('');
   const [checkoutUrl, setCheckoutUrl] = useState('');
+  const [inWindow, setInWindow] = useState(false); // provider checkout opened in its own tab/window
   const [paymentId, setPaymentId] = useState('');
   const doneRef = useRef(false);
   const [amount, setAmount] = useState(amountMinor);
@@ -49,13 +53,21 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
     if (!phone.trim() && !email.trim()) return setError('Enter a phone number or email for your payment receipt.');
     localStorage.setItem(BILLING_KEY, JSON.stringify({ phone, email }));
     setStep('starting');
+    // Open the window now, while we still have the click, so popup blockers allow it.
+    // Paystack's checkout cannot be shown inside a frame, so it gets its own tab; this page keeps checking.
+    const win = PROVIDER === 'paystack' ? window.open('', 'lw-checkout') : null;
     try {
       const r = await api<any>('POST', '/api/payments/create', { purpose, sessionId, queueEntryId, phone: phone || undefined, email: email || undefined });
       sessionStorage.setItem('lw.pendingPayment', r.paymentId);
       setPaymentId(r.paymentId);
       setCheckoutUrl(r.redirectUrl);
+      if (r.provider === 'paystack') {
+        if (win) { win.location.href = r.redirectUrl; setInWindow(true); }
+        else { window.location.assign(r.redirectUrl); return; } // popup blocked: full-page checkout, the return page finishes up
+      } else if (win) win.close();
       setStep('paying');
     } catch (err) {
+      win?.close();
       setStep('details');
       setError(err instanceof ApiError ? err.message : 'We could not start the payment.');
     }
@@ -113,7 +125,7 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
               <label htmlFor="co-email">or email</label>
               <input id="co-email" type="email" inputMode="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </div>
-            <p className="small muted">You will pay on Pesapal’s secure page (M-Pesa, Airtel Money or card). We do not store your phone number or email.</p>
+            <p className="small muted">You will pay on {PROVIDER_NAME}’s secure page (M-Pesa or card). We do not store your phone number or email.</p>
             {error && <p className="alert" role="alert">{error}</p>}
             <div className="row">
               <button className="btn" type="submit" disabled={step === 'starting'}>{step === 'starting' ? 'Starting…' : `Pay ${kes(amount)}`}</button>
@@ -127,11 +139,13 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
           </div>
         ) : (
           <div className="stack">
-            <iframe title="Pesapal secure checkout" src={checkoutUrl} style={{ width: '100%', height: 'min(70vh, 620px)', border: 0, borderRadius: 12, background: '#fff' }} />
+            {inWindow
+              ? <p className="notice">Complete your payment in the {PROVIDER_NAME} tab that just opened. Approve the M-Pesa prompt on your phone if asked, then come back here.</p>
+              : <iframe title={`${PROVIDER_NAME} secure checkout`} src={checkoutUrl} style={{ width: '100%', height: 'min(70vh, 620px)', border: 0, borderRadius: 12, background: '#fff' }} />}
             <p className="small muted" aria-live="polite">
-              {step === 'confirming' ? 'Confirming your payment with Pesapal…' : 'Waiting for payment confirmation. This updates automatically.'}
+              {step === 'confirming' ? `Confirming your payment with ${PROVIDER_NAME}…` : 'Waiting for payment confirmation. This updates automatically.'}
             </p>
-            <p className="small">Checkout not loading? <a href={checkoutUrl} target="_blank" rel="noopener">Open it in a new tab</a>; this page will still update.</p>
+            <p className="small">{inWindow ? 'Closed the tab by mistake?' : 'Checkout not loading?'} <a href={checkoutUrl} target="lw-checkout" rel="opener">Open the payment page again</a>; this page will still update.</p>
             <button className="btn quiet" type="button" onClick={onClose}>Close (payment will still be checked)</button>
           </div>
         )}

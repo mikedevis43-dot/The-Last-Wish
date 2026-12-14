@@ -52,3 +52,6 @@ export function countWords(text: string) {
   const t = text.trim();
   return t ? t.split(/\s+/u).length : 0;
 }
+
+/** Name of the payment company shown to visitors. Set VITE_PAYMENT_PROVIDER at build time. */
+export const PAYMENT_PROVIDER_NAME = (import.meta.env.VITE_PAYMENT_PROVIDER as string | undefined) === 'paystack' ? 'Paystack' : 'Pesapal';

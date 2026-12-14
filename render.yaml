@@ -26,8 +26,14 @@ services:
         generateValue: true
       - key: ADMIN_SETUP_TOKEN
         generateValue: true # one-time key for /admin first-owner setup (only works while no admin exists)
+      # Paystack (Kenya, M-Pesa + card). Payments stay closed on the public site until PAYSTACK_SECRET_KEY is a live key (sk_live_...).
+      # Set the webhook URL in Paystack's dashboard to <site>/api/payments/paystack/webhook
       - key: PAYMENT_PROVIDER
-        value: pesapal
+        value: paystack
+      - key: VITE_PAYMENT_PROVIDER
+        value: paystack
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
       - key: PESAPAL_ENV
         value: sandbox # switch to live only after sandbox testing passes
       # Pesapal's public sandbox demo keys (published at developer.pesapal.com/api3-demo-keys.txt).

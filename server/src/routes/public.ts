@@ -165,8 +165,9 @@ export async function publicRoutes(app: FastifyInstance) {
   // ---------- payments ----------
   app.post('/api/payments/create', { config: { rateLimit: { max: rl(10), timeWindow: '1 minute' } } }, async (req) => {
     // Safety: on the public site, never take payments through Pesapal's sandbox (no real money would move).
-    if (config.isProd && config.payments.provider === 'pesapal' && config.payments.pesapalEnv === 'sandbox'
-        && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
+    const testKeys = (config.payments.provider === 'pesapal' && config.payments.pesapalEnv === 'sandbox')
+      || (config.payments.provider === 'paystack' && !config.payments.paystackSecret.startsWith('sk_live_'));
+    if (config.isProd && testKeys && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
       throw new AppError(503, 'payments_not_live', 'Payments are not open yet. Please check back shortly.');
     }
     const p = await requireParticipant(req);
@@ -222,6 +223,17 @@ export async function publicRoutes(app: FastifyInstance) {
   app.get('/api/payments/pesapal/ipn', ipnHandler);
   app.post('/api/payments/pesapal/ipn', ipnHandler);
   app.post('/api/payments/pesapal/callback', ipnHandler);
+
+  // Paystack webhook. Like the Pesapal IPN, it is only a hint: we re-verify with Paystack's API before
+  // granting anything, so a forged call cannot unlock access. Always answer 200 so Paystack stops retrying.
+  app.post('/api/payments/paystack/webhook', { config: { rateLimit: { max: rl(300), timeWindow: '1 minute' } } }, async (req) => {
+    const ref = String((req.body as any)?.data?.reference ?? '');
+    if (ref && /^[A-Za-z0-9-]{4,80}$/.test(ref)) {
+      const pay = await findPaymentByProviderRef(ref, ref);
+      if (pay) await verifyPayment(pay.id, 'ipn').catch(() => {});
+    }
+    return { ok: true };
+  });
 
   // ---------- dev only: simulated checkout ----------
   if (!config.isProd && config.payments.provider === 'mock') {

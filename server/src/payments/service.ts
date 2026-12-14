@@ -7,10 +7,12 @@ import { getSettings, participationOpen, PURPOSE_PRICE_KEY, PaymentPurpose } fro
 import { joinQueue, hasCompletedWorldTurn, cancelEntry, QueueEntry } from '../queue.js';
 import { applyExtension, isLive, Session, settleExpiry, remainingSeconds } from '../sessions.js';
 import { pesapal } from './pesapal.js';
+import { paystack } from './paystack.js';
 import { mock } from './mock.js';
 import type { PaymentProvider } from './provider.js';
 
-export const provider: PaymentProvider = config.payments.provider === 'pesapal' ? pesapal : mock;
+export const provider: PaymentProvider =
+  config.payments.provider === 'pesapal' ? pesapal : config.payments.provider === 'paystack' ? paystack : mock;
 
 const DESCRIPTIONS: Record<PaymentPurpose, string> = {
   world_entry: 'The Last Wish - World Queue entry',
@@ -110,7 +112,7 @@ export async function createPayment(input: CreateInput) {
       "UPDATE payments SET status='pending', provider_reference=$2, redirect_url=$3, updated_at=now() WHERE id=$1",
       [prepared.id, order.trackingId, order.redirectUrl]);
     await event(pool, prepared.id, 'submit', { trackingId: order.trackingId });
-    return { paymentId: prepared.id, redirectUrl: order.redirectUrl, purpose: prepared.purpose, amountMinor: prepared.amount_minor, currency: 'KES' };
+    return { paymentId: prepared.id, redirectUrl: order.redirectUrl, provider: provider.name, purpose: prepared.purpose, amountMinor: prepared.amount_minor, currency: 'KES' };
   } catch (e: any) {
     await pool.query("UPDATE payments SET status='failed', status_detail=$2, updated_at=now() WHERE id=$1", [prepared.id, `submit failed: ${e.message}`.slice(0, 500)]);
     if (prepared.session_id && prepared.purpose.endsWith('_extension')) {

@@ -24,7 +24,7 @@ export interface StatusResult {
 }
 
 export interface PaymentProvider {
-  name: 'pesapal' | 'mock';
+  name: 'pesapal' | 'paystack' | 'mock';
   submitOrder(input: SubmitOrderInput): Promise<SubmitOrderResult>;
   getStatus(trackingId: string, merchantReference: string): Promise<StatusResult>;
   ensureIpn?(): Promise<void>;

@@ -259,7 +259,7 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
           title={checkout === 'world_extension' ? 'Extend your writing time' : 'Switch to Personal Messages'}
           amountMinor={checkout === 'world_extension' ? settings.prices.worldExtension : settings.prices.switch}
           explanation={checkout === 'world_extension'
-            ? <>Adds {Math.round(settings.worldExtensionSeconds / 60)} minutes once Pesapal confirms your payment. Your timer is held for a few minutes while you pay.</>
+            ? <>Adds {Math.round(settings.worldExtensionSeconds / 60)} minutes once your payment is confirmed. Your timer is held for a few minutes while you pay.</>
             : <>Your World Queue turn ends now and any unused time is not refunded or transferred. Your draft stays saved in this browser. You will get a private room with a fresh {Math.round(settings.personalSessionSeconds / 60)}-minute timer.</>}
           onClose={() => setCheckout(null)}
           onDone={(p) => { setCheckout(null); if (p.purpose === 'switch_to_personal' && p.grantedSessionId) navigate(`/room/${p.grantedSessionId}`); else reload(); }}

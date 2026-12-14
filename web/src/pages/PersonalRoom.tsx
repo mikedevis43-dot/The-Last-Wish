@@ -98,7 +98,7 @@ export function PersonalRoom() {
           title={checkout === 'personal_extension' ? 'Extend your writing time' : 'Switch to the World Queue'}
           amountMinor={checkout === 'personal_extension' ? settings.prices.personalExtension : settings.prices.switch}
           explanation={checkout === 'personal_extension'
-            ? <>Adds {Math.round(settings.personalExtensionSeconds / 60)} minutes once Pesapal confirms your payment. Your timer is held for a few minutes while you pay.</>
+            ? <>Adds {Math.round(settings.personalExtensionSeconds / 60)} minutes once your payment is confirmed. Your timer is held for a few minutes while you pay.</>
             : <>Your private room closes and any unused time is not refunded or transferred. Messages you already saved stay scheduled. You will join the World Queue at the back of the current segment, with no queue advantage.</>}
           onClose={() => setCheckout(null)}
           onDone={(p) => { setCheckout(null); if (p.grantedQueueEntryId) navigate(`/queue/${p.grantedQueueEntryId}`); else load(); }}

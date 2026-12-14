@@ -21,10 +21,11 @@ export const config = {
   hashSecret: req('TOKEN_HASH_SECRET', isProd ? undefined : 'dev-hash-secret'),
   runWorkerInProcess: process.env.RUN_WORKER === 'true',
   payments: {
-    provider: (process.env.PAYMENT_PROVIDER ?? 'mock') as 'pesapal' | 'mock',
+    provider: (process.env.PAYMENT_PROVIDER ?? 'mock') as 'pesapal' | 'paystack' | 'mock',
     pesapalEnv: (process.env.PESAPAL_ENV ?? 'sandbox') as 'sandbox' | 'live',
     pesapalKey: process.env.PESAPAL_CONSUMER_KEY ?? '',
     pesapalSecret: process.env.PESAPAL_CONSUMER_SECRET ?? '',
+    paystackSecret: process.env.PAYSTACK_SECRET_KEY ?? '',
   },
   email: {
     provider: (process.env.EMAIL_PROVIDER ?? 'console') as 'resend' | 'console',
