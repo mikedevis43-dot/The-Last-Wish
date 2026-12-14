@@ -10,14 +10,15 @@ const BASE = config.payments.pesapalEnv === 'live'
 
 let token: { value: string; expiresAt: number } | null = null;
 
-async function call(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<any> {
+async function call(path: string, init: RequestInit & { auth?: boolean; allowBodyError?: boolean } = {}): Promise<any> {
   const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json' };
   if (init.auth !== false) headers.Authorization = `Bearer ${await getToken()}`;
   const res = await fetch(`${BASE}${path}`, { ...init, headers, signal: AbortSignal.timeout(20000) });
   const text = await res.text();
   let body: any;
   try { body = JSON.parse(text); } catch { body = { raw: text }; }
-  if (!res.ok || (body?.error && (body.error.code || body.error.message))) {
+  // GetTransactionStatus reports an unpaid order as an 'error' (payment_details_not_found) with HTTP 200.
+  if (!res.ok || (!init.allowBodyError && body?.error && (body.error.code || body.error.message))) {
     const msg = body?.error?.message || body?.message || `HTTP ${res.status}`;
     throw new Error(`Pesapal ${path} failed: ${msg}`);
   }
@@ -92,7 +93,8 @@ export const pesapal: PaymentProvider = {
   },
 
   async getStatus(trackingId: string): Promise<StatusResult> {
-    const body = await call(`/api/Transactions/GetTransactionStatus?orderTrackingId=${encodeURIComponent(trackingId)}`, { method: 'GET' });
+    const body = await call(`/api/Transactions/GetTransactionStatus?orderTrackingId=${encodeURIComponent(trackingId)}`, { method: 'GET', allowBodyError: true });
+    if (!body || typeof body.status_code !== 'number') throw new Error(`Pesapal status response unreadable: ${JSON.stringify(body).slice(0, 200)}`);
     return {
       status: mapStatus(body.status_code, body.payment_status_description),
       amountMajor: typeof body.amount === 'number' ? body.amount : body.amount != null ? Number(body.amount) : null,
