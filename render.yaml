@@ -44,13 +44,13 @@ services:
         value: osGQ364R49cXKeOYSpaOnT++rHs=
       # 'console' only logs messages. Switch to 'brevo' (free, BREVO_API_KEY) or 'resend' (needs own domain) before 31 Dec.
       - key: EMAIL_PROVIDER
-        value: console
+        value: brevo
       - key: BREVO_API_KEY
         sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        sync: false # e.g. The Last Wish <wishes@thelastwish.co.ke>
+        value: The Last Wish <mikedevis43@gmail.com> # Brevo-verified sender (Baron's choice, 14 Dec)
       # 'console' only logs messages. Switch to 'africastalking' once AT_USERNAME and AT_API_KEY are set.
       - key: SMS_PROVIDER
         value: console
@@ -61,7 +61,7 @@ services:
       - key: AT_SENDER_ID
         sync: false
       - key: VITE_SUPPORT_EMAIL
-        sync: false
+        value: mikedevis43@gmail.com
 
 databases:
   - name: last-wish-db
