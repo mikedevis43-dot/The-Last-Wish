@@ -8,8 +8,14 @@ const fmt = (d?: string | null) => (d ? formatNairobi(d, { dateStyle: 'short', t
 
 export function Admin() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
-  useEffect(() => { A<Me>('GET', '/api/admin/me').then(setMe).catch(() => setMe(null)); }, []);
+  const [setup, setSetup] = useState(false);
+  useEffect(() => {
+    A<Me>('GET', '/api/admin/me').then(setMe).catch(() => {
+      A<{ needed: boolean }>('GET', '/api/admin/setup').then((r) => setSetup(r.needed)).catch(() => {}).finally(() => setMe(null));
+    });
+  }, []);
   if (me === undefined) return <section className="section"><p className="center muted">Loading…</p></section>;
+  if (!me && setup) return <Setup onIn={setMe} />;
   if (!me) return <Login onIn={setMe} />;
   return <Dashboard me={me} onOut={() => setMe(null)} />;
 }
@@ -30,6 +36,34 @@ function Login({ onIn }: { onIn: (m: Me) => void }) {
       <div className="field"><label htmlFor="ap">Password</label><input id="ap" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></div>
       {error && <p className="alert" role="alert">{error}</p>}
       <button className="btn" type="submit">Sign in</button>
+    </form></section>
+  );
+}
+
+function Setup({ onIn }: { onIn: (m: Me) => void }) {
+  const [f, setF] = useState({ token: '', name: '', email: '', password: '', confirm: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setError('');
+    if (f.password !== f.confirm) { setError('The passwords do not match.'); return; }
+    setBusy(true);
+    try { onIn(await A<Me>('POST', '/api/admin/setup', { token: f.token, name: f.name, email: f.email, password: f.password })); }
+    catch (err) { setError(err instanceof ApiError ? err.message : 'Setup failed.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="section"><form className="narrow card stack" onSubmit={submit} style={{ maxWidth: 460 }}>
+      <h2>Create the owner account</h2>
+      <p className="muted">This appears only once, before any admin exists. The setup key is ADMIN_SETUP_TOKEN in the hosting environment settings.</p>
+      <div className="field"><label htmlFor="st">Setup key</label><input id="st" type="password" value={f.token} onChange={set('token')} autoComplete="off" required /></div>
+      <div className="field"><label htmlFor="sn">Your name</label><input id="sn" value={f.name} onChange={set('name')} required /></div>
+      <div className="field"><label htmlFor="se">Email</label><input id="se" type="email" value={f.email} onChange={set('email')} autoComplete="username" required /></div>
+      <div className="field"><label htmlFor="sp">Password (12+ characters)</label><input id="sp" type="password" value={f.password} onChange={set('password')} autoComplete="new-password" minLength={12} required /></div>
+      <div className="field"><label htmlFor="sc">Confirm password</label><input id="sc" type="password" value={f.confirm} onChange={set('confirm')} autoComplete="new-password" required /></div>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <button className="btn" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create owner account'}</button>
     </form></section>
   );
 }

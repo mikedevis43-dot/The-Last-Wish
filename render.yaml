@@ -24,6 +24,8 @@ services:
         generateValue: true # Render generates a base64 256-bit value once. Never change it: saved private messages depend on it.
       - key: TOKEN_HASH_SECRET
         generateValue: true
+      - key: ADMIN_SETUP_TOKEN
+        generateValue: true # one-time key for /admin first-owner setup (only works while no admin exists)
       - key: PAYMENT_PROVIDER
         value: pesapal
       - key: PESAPAL_ENV

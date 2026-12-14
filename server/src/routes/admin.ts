@@ -3,7 +3,8 @@ import { z } from 'zod';
 import type pg from 'pg';
 import { config } from '../config.js';
 import { pool, tx, one, many, Db } from '../db.js';
-import { hashToken, randomToken, verifyPassword, decrypt } from '../crypto.js';
+import { hashToken, randomToken, verifyPassword, hashPassword, decrypt } from '../crypto.js';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import { bad, forbidden, unauthorized, notFound } from '../errors.js';
 import { getSettings, setSetting, DEFAULT_SETTINGS, SettingKey } from '../settings.js';
 import { tickSegment } from '../queue.js';
@@ -47,7 +48,45 @@ const OPS: Role[] = ['owner', 'operator'];
 const OWNER: Role[] = ['owner'];
 const MOD: Role[] = ['owner', 'operator', 'moderator'];
 
+function sameSecret(a: string, b: string) {
+  const h = (x: string) => createHash('sha256').update(x).digest();
+  return timingSafeEqual(h(a), h(b));
+}
+
 export async function adminRoutes(app: FastifyInstance) {
+  // ---------- first owner setup ----------
+  // Works only while no admin exists, and only with ADMIN_SETUP_TOKEN from the host's environment settings.
+  // Lets the owner create the first login on hosting with no shell access.
+  app.get('/api/admin/setup', async () => {
+    const r = await one<{ n: number }>(pool, 'SELECT COUNT(*)::int AS n FROM admin_users');
+    return { needed: !!process.env.ADMIN_SETUP_TOKEN && r!.n === 0 };
+  });
+
+  app.post('/api/admin/setup', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const b = parse(z.object({
+      token: z.string().min(1).max(500),
+      name: z.string().trim().min(1, 'Name is required.').max(100),
+      email: z.string().trim().toLowerCase().email('Enter a valid email.').max(254),
+      password: z.string().min(12, 'Use at least 12 characters.').max(200),
+    }), req.body);
+    const expected = process.env.ADMIN_SETUP_TOKEN;
+    if (!expected || !sameSecret(b.token.trim(), expected)) throw unauthorized('Setup key is incorrect.');
+    const a = await tx(async (db) => {
+      await db.query("SELECT pg_advisory_xact_lock(hashtext('last_wish_admin_setup'))");
+      const c = await one<{ n: number }>(db, 'SELECT COUNT(*)::int AS n FROM admin_users');
+      if (c!.n > 0) throw forbidden('Setup is already complete. Sign in instead.');
+      const row = await one<Admin>(db,
+        "INSERT INTO admin_users(name, email, password_hash, role) VALUES ($1,$2,$3,'owner') RETURNING id, name, email, role",
+        [b.name, b.email, hashPassword(b.password)]);
+      await audit(db, row, 'setup_first_owner', 'admin_user', row!.id, null);
+      return row!;
+    });
+    const token = randomToken(32);
+    await pool.query("INSERT INTO admin_sessions(token_hash, admin_id, expires_at) VALUES ($1,$2, now() + interval '12 hours')", [hashToken(token), a.id]);
+    reply.setCookie(COOKIE, token, { path: '/', httpOnly: true, sameSite: 'strict', secure: config.isProd, maxAge: 12 * 3600 });
+    return { id: a.id, name: a.name, role: a.role };
+  });
+
   app.post('/api/admin/login', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
     const b = parse(z.object({ email: z.string().max(254), password: z.string().max(200) }), req.body);
     const a = await one(pool, "SELECT * FROM admin_users WHERE email=$1 AND status='active'", [b.email.trim().toLowerCase()]);
