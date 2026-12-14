@@ -109,6 +109,7 @@ function Overview() {
   ];
   return (
     <div className="stack">
+      {(data.emailProvider === 'console' || data.smsProvider === 'console') && <p className="alert">Email: {data.emailProvider}, SMS: {data.smsProvider}. Messages set to “console” are only logged, not delivered. Set the provider keys before 31 December.</p>}
       <p className="small muted">Payments: {data.paymentProvider} ({data.pesapalEnv}) · Dispatch {data.dispatchPaused ? 'PAUSED' : 'armed'} · Server time {fmt(data.serverNow)}</p>
       <div className="kpis">{k.map(([l, v]) => <div className="kpi" key={l}><div className="v">{v}</div><div className="k">{l}</div></div>)}</div>
     </div>

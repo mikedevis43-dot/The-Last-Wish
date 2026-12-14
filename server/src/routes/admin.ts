@@ -92,7 +92,7 @@ export async function adminRoutes(app: FastifyInstance) {
       (SELECT COUNT(*) FROM dispatch_jobs WHERE status IN ('failed','requires_attention'))::int AS failed_dispatch,
       (SELECT COUNT(*) FROM system_events WHERE level='error' AND created_at > now() - interval '1 hour')::int AS errors_last_hour`);
     const s = await getSettings();
-    return { ...r, dispatchPaused: s.dispatch_paused, paymentProvider: config.payments.provider, pesapalEnv: config.payments.pesapalEnv, serverNow: new Date().toISOString() };
+    return { ...r, dispatchPaused: s.dispatch_paused, paymentProvider: config.payments.provider, pesapalEnv: config.payments.pesapalEnv, emailProvider: config.email.provider, smsProvider: config.sms.provider, serverNow: new Date().toISOString() };
   });
 
   // ---------- queue ----------

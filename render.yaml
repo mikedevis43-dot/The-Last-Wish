@@ -20,25 +20,29 @@ services:
       - key: APP_URL
         sync: false # e.g. https://thelastwish.co.ke
       - key: MESSAGE_ENCRYPTION_KEY
-        sync: false # 32 random bytes, base64. Losing it makes saved private messages unreadable.
+        generateValue: true # Render generates a base64 256-bit value once. Never change it: saved private messages depend on it.
       - key: TOKEN_HASH_SECRET
         generateValue: true
       - key: PAYMENT_PROVIDER
         value: pesapal
       - key: PESAPAL_ENV
         value: sandbox # switch to live only after sandbox testing passes
+      # Pesapal's public sandbox demo keys (published at developer.pesapal.com/api3-demo-keys.txt).
+      # Replace with your own merchant keys, set as secrets in the dashboard, before switching PESAPAL_ENV to live.
       - key: PESAPAL_CONSUMER_KEY
-        sync: false
+        value: qkio1BGGYAXTu2JOfm7XSXNruoZsrqEW
       - key: PESAPAL_CONSUMER_SECRET
-        sync: false
+        value: osGQ364R49cXKeOYSpaOnT++rHs=
+      # 'console' only logs messages. Switch to 'resend' once RESEND_API_KEY is set (before 31 Dec).
       - key: EMAIL_PROVIDER
-        value: resend
+        value: console
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
         sync: false # e.g. The Last Wish <wishes@thelastwish.co.ke>
+      # 'console' only logs messages. Switch to 'africastalking' once AT_USERNAME and AT_API_KEY are set.
       - key: SMS_PROVIDER
-        value: africastalking
+        value: console
       - key: AT_USERNAME
         sync: false
       - key: AT_API_KEY
