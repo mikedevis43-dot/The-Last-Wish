@@ -1,0 +1,28 @@
+import { Link } from 'react-router-dom';
+
+export const FAQ_ITEMS = [
+  { q: 'What is The Last Wish?', a: 'A New Year event where you can write a message to the world through the World Queue, or private messages to specific people through Personal Messages. It runs from 30 December 2026 to 3 January 2027, Nairobi time.' },
+  { q: 'How much does it cost?', a: 'World Queue entry is KES 20 for 60 seconds and 100 words. Personal Messages is KES 20 for 5 minutes, with up to 100 words per message. Extensions are KES 20 (2 more minutes in the World Queue, 3 more in Personal Messages). Switching between experiences costs KES 10, and joining another World Queue segment after finishing a turn costs KES 10.' },
+  { q: 'How do I pay?', a: 'Through Pesapal’s secure checkout, using M-Pesa, Airtel Money or card. We never see your card or mobile money PIN. Access is only unlocked after Pesapal confirms the payment to our server.' },
+  { q: 'When are private messages delivered?', a: 'All private messages are scheduled for 00:00 on 1 January 2027, Nairobi time. Email and SMS networks can add delays, so we cannot promise every message lands at exactly midnight. Messages written after midnight are sent shortly after they are saved.' },
+  { q: 'Will my private messages ever be public?', a: 'No. Private messages never appear in the public stream, archive or moderation tools. They are encrypted when stored and the recipient opens them with a private link.' },
+  { q: 'Do I need an account or a verification code?', a: 'No. There are no accounts, no OTP codes and no phone verification. Your browser keeps an anonymous reference so you can refresh without losing your place.' },
+  { q: 'Can I book more than one queue number?', a: 'Yes. Each number is paid separately. There is no fast-track or VIP: everyone waits in order.' },
+  { q: 'What if I miss my turn?', a: 'When you are called you have a grace period (normally two minutes) to enter your writing room. If you do not enter in time, your turn is skipped and the queue moves on.' },
+  { q: 'Does writing another private message restart my timer?', a: 'No. Your 5 minutes keep running across all the messages you write in that session.' },
+  { q: 'Will my World Queue message be published?', a: 'Only if you tick the consent box. Consented messages are reviewed before they appear. You can choose a display name and whether to show your country.' },
+  { q: 'What happens after 3 January?', a: 'Submissions close at 23:59:59 on 3 January 2027, Nairobi time. The website and the public archive stay open.' },
+];
+
+export function Faq() {
+  return (
+    <section className="section">
+      <div className="narrow">
+        <p className="eyebrow">Questions</p>
+        <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.4rem)' }}>Frequently asked questions</h1>
+        {FAQ_ITEMS.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+        <p style={{ marginTop: '2rem' }}>Still need help? <Link to="/contact">Contact us</Link>.</p>
+      </div>
+    </section>
+  );
+}

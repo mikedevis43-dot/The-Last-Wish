@@ -1,0 +1,332 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type pg from 'pg';
+import { config } from '../config.js';
+import { pool, tx, one, many, Db } from '../db.js';
+import { hashToken, randomToken, verifyPassword, decrypt } from '../crypto.js';
+import { bad, forbidden, unauthorized, notFound } from '../errors.js';
+import { getSettings, setSetting, DEFAULT_SETTINGS, SettingKey } from '../settings.js';
+import { tickSegment } from '../queue.js';
+import { verifyPayment } from '../payments/service.js';
+
+type Role = 'owner' | 'operator' | 'moderator';
+interface Admin { id: string; name: string; email: string; role: Role }
+
+const COOKIE = 'lw_admin';
+
+async function currentAdmin(req: FastifyRequest): Promise<Admin | null> {
+  const token = req.cookies?.[COOKIE];
+  if (!token) return null;
+  return one<Admin>(pool,
+    `SELECT a.id, a.name, a.email, a.role FROM admin_sessions s JOIN admin_users a ON a.id = s.admin_id
+     WHERE s.token_hash=$1 AND s.expires_at > now() AND a.status='active'`, [hashToken(token)]);
+}
+
+async function requireAdmin(req: FastifyRequest, roles: Role[]): Promise<Admin> {
+  const a = await currentAdmin(req);
+  if (!a) throw unauthorized('Admin sign-in required.');
+  if (!roles.includes(a.role)) throw forbidden('Your admin role does not allow this.');
+  return a;
+}
+
+export async function audit(db: Db, admin: Admin | null, action: string, entityType: string | null, entityId: string | null, reason: string | null, prev?: unknown, next?: unknown) {
+  await db.query(
+    `INSERT INTO admin_audit_logs(admin_id, action, entity_type, entity_id, reason, previous_value, new_value) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [admin?.id ?? null, action, entityType, entityId, reason, prev === undefined ? null : JSON.stringify(prev), next === undefined ? null : JSON.stringify(next)]);
+}
+
+function parse<T>(schema: z.ZodType<T>, data: unknown): T {
+  const r = schema.safeParse(data);
+  if (!r.success) throw bad('invalid_input', r.error.issues[0]?.message ?? 'Invalid input.');
+  return r.data;
+}
+
+const reasonSchema = z.object({ reason: z.string().trim().min(3, 'A reason is required.').max(500) });
+const ALL: Role[] = ['owner', 'operator', 'moderator'];
+const OPS: Role[] = ['owner', 'operator'];
+const OWNER: Role[] = ['owner'];
+const MOD: Role[] = ['owner', 'operator', 'moderator'];
+
+export async function adminRoutes(app: FastifyInstance) {
+  app.post('/api/admin/login', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const b = parse(z.object({ email: z.string().max(254), password: z.string().max(200) }), req.body);
+    const a = await one(pool, "SELECT * FROM admin_users WHERE email=$1 AND status='active'", [b.email.trim().toLowerCase()]);
+    if (!a || !verifyPassword(b.password, a.password_hash)) throw unauthorized('Email or password is incorrect.');
+    const token = randomToken(32);
+    await pool.query("INSERT INTO admin_sessions(token_hash, admin_id, expires_at) VALUES ($1,$2, now() + interval '12 hours')", [hashToken(token), a.id]);
+    await audit(pool, a, 'login', 'admin_user', a.id, null);
+    reply.setCookie(COOKIE, token, { path: '/', httpOnly: true, sameSite: 'strict', secure: config.isProd, maxAge: 12 * 3600 });
+    return { id: a.id, name: a.name, role: a.role };
+  });
+
+  app.post('/api/admin/logout', async (req, reply) => {
+    const token = req.cookies?.[COOKIE];
+    if (token) await pool.query('DELETE FROM admin_sessions WHERE token_hash=$1', [hashToken(token)]);
+    reply.clearCookie(COOKIE, { path: '/' });
+    return { ok: true };
+  });
+
+  app.get('/api/admin/me', async (req) => {
+    const a = await currentAdmin(req);
+    if (!a) throw unauthorized();
+    return a;
+  });
+
+  // ---------- dashboard ----------
+  app.get('/api/admin/dashboard', async (req) => {
+    await requireAdmin(req, ALL);
+    const r = await one(pool, `SELECT
+      (SELECT COUNT(*) FROM participants)::int AS participants,
+      (SELECT COUNT(*) FROM world_queue_entries)::int AS world_entries,
+      (SELECT COUNT(*) FROM sessions WHERE session_type='personal' AND status <> 'ready')::int AS personal_sessions,
+      (SELECT COUNT(*) FROM personal_messages)::int AS private_messages,
+      (SELECT COUNT(*) FROM public_submissions WHERE public_consent)::int AS public_submissions,
+      (SELECT COUNT(*) FROM public_submissions WHERE moderation_status='approved')::int AS approved_public,
+      (SELECT COUNT(*) FROM public_submissions WHERE moderation_status='pending')::int AS pending_moderation,
+      (SELECT COUNT(*) FROM payments WHERE status='completed')::int AS successful_payments,
+      (SELECT COUNT(*) FROM payments WHERE status IN ('failed','invalid','mismatch'))::int AS failed_payments,
+      (SELECT COALESCE(SUM(amount_minor),0) FROM payments WHERE status='completed')::bigint AS revenue_minor,
+      (SELECT COUNT(*) FROM world_queue_segments WHERE status IN ('open','full','paused'))::int AS active_segments,
+      (SELECT COUNT(*) FROM sessions WHERE status='active' AND expires_at > now())::int AS active_sessions,
+      (SELECT COUNT(*) FROM dispatch_jobs WHERE status IN ('scheduled','retry','processing'))::int AS pending_dispatch,
+      (SELECT COUNT(*) FROM dispatch_jobs WHERE status IN ('failed','requires_attention'))::int AS failed_dispatch,
+      (SELECT COUNT(*) FROM system_events WHERE level='error' AND created_at > now() - interval '1 hour')::int AS errors_last_hour`);
+    const s = await getSettings();
+    return { ...r, dispatchPaused: s.dispatch_paused, paymentProvider: config.payments.provider, pesapalEnv: config.payments.pesapalEnv, serverNow: new Date().toISOString() };
+  });
+
+  // ---------- queue ----------
+  app.get('/api/admin/queue', async (req) => {
+    await requireAdmin(req, OPS);
+    const segs = await many(pool, `SELECT s.*,
+        (SELECT COUNT(*) FROM world_queue_entries e WHERE e.segment_id=s.id AND e.status='waiting')::int AS waiting,
+        (SELECT COUNT(*) FROM world_queue_entries e WHERE e.segment_id=s.id AND e.status='completed')::int AS completed,
+        (SELECT COUNT(*) FROM world_queue_entries e WHERE e.segment_id=s.id AND e.status='skipped')::int AS skipped,
+        (SELECT row_to_json(x) FROM (SELECT e.queue_number, e.status, e.called_at, e.grace_expires_at, e.entered_at FROM world_queue_entries e
+           WHERE e.segment_id=s.id AND e.status IN ('called','writing')) x) AS active
+      FROM world_queue_segments s ORDER BY s.segment_number DESC LIMIT 200`);
+    return { segments: segs };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/admin/queue/:id/entries', async (req) => {
+    await requireAdmin(req, OPS);
+    return { entries: await many(pool,
+      `SELECT id, queue_number, position_in_segment, status, joined_at, called_at, grace_expires_at, entered_at, completed_at, skipped_at, cancelled_at
+       FROM world_queue_entries WHERE segment_id=$1 ORDER BY position_in_segment`, [req.params.id]) };
+  });
+
+  for (const action of ['pause', 'resume'] as const) {
+    app.post<{ Params: { id: string } }>(`/api/admin/queue/:id/${action}`, async (req) => {
+      const a = await requireAdmin(req, OPS);
+      const { reason } = parse(reasonSchema, req.body);
+      return tx(async (c) => {
+        const seg = await one(c, 'SELECT * FROM world_queue_segments WHERE id=$1 FOR UPDATE', [req.params.id]);
+        if (!seg) throw notFound();
+        let next: string;
+        if (action === 'pause') {
+          if (seg.status === 'closed') throw bad('closed', 'This segment is closed.');
+          next = 'paused';
+          await c.query("UPDATE world_queue_segments SET status='paused', paused_reason=$2, updated_at=now() WHERE id=$1", [seg.id, reason]);
+        } else {
+          next = seg.allocated >= seg.capacity ? 'full' : 'open';
+          await c.query('UPDATE world_queue_segments SET status=$2, paused_reason=NULL, updated_at=now() WHERE id=$1', [seg.id, next]);
+          // Called participants whose grace ran out during the pause get a fresh grace period instead of being skipped.
+          const s = await getSettings(c);
+          await c.query(`UPDATE world_queue_entries SET grace_expires_at = now() + make_interval(secs => $2::int)
+                         WHERE segment_id=$1 AND status='called'`, [seg.id, s.grace_period_seconds]);
+          await tickSegment(c, seg.id);
+        }
+        await audit(c, a, `queue.${action}`, 'segment', seg.id, reason, { status: seg.status }, { status: next });
+        return { ok: true, status: next };
+      });
+    });
+  }
+
+  // ---------- sessions ----------
+  app.get('/api/admin/sessions', async (req) => {
+    await requireAdmin(req, OPS);
+    return { sessions: await many(pool,
+      `SELECT s.id, s.session_type, s.status, s.started_at, s.expires_at, s.extension_hold_until, s.end_reason, s.created_at,
+         (SELECT COUNT(*) FROM message_extensions x WHERE x.session_id=s.id)::int AS extensions
+       FROM sessions s WHERE s.status IN ('ready','active') OR s.updated_at > now() - interval '2 hours'
+       ORDER BY s.created_at DESC LIMIT 300`) };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/admin/sessions/:id/terminate', async (req) => {
+    const a = await requireAdmin(req, OPS);
+    const { reason } = parse(reasonSchema, req.body);
+    return tx(async (c) => {
+      const s = await one(c, 'SELECT * FROM sessions WHERE id=$1 FOR UPDATE', [req.params.id]);
+      if (!s) throw notFound();
+      await c.query("UPDATE sessions SET status='terminated', ended_at=now(), end_reason=$2, updated_at=now() WHERE id=$1", [s.id, `admin: ${reason}`]);
+      if (s.queue_entry_id) {
+        const e = await one(c, 'SELECT segment_id FROM world_queue_entries WHERE id=$1', [s.queue_entry_id]);
+        if (e) await tickSegment(c, e.segment_id);
+      }
+      await audit(c, a, 'session.terminate', 'session', s.id, reason, { status: s.status }, { status: 'terminated' });
+      return { ok: true };
+    });
+  });
+
+  // ---------- payments ----------
+  app.get<{ Querystring: { status?: string; q?: string } }>('/api/admin/payments', async (req) => {
+    await requireAdmin(req, OPS);
+    const params: unknown[] = [];
+    let where = 'TRUE';
+    if (req.query.status) { params.push(req.query.status); where += ` AND p.status=$${params.length}`; }
+    if (req.query.q) { params.push(`%${req.query.q}%`); where += ` AND (p.merchant_reference ILIKE $${params.length} OR p.provider_reference ILIKE $${params.length})`; }
+    return { payments: await many(pool,
+      `SELECT p.id, p.merchant_reference, p.provider_reference, p.participant_id, p.purpose, p.amount_minor, p.currency, p.status,
+              p.status_detail, p.entitlement_status, p.payment_method, p.created_at, p.confirmed_at
+       FROM payments p WHERE ${where} ORDER BY p.created_at DESC LIMIT 300`, params) };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/admin/payments/:id/recheck', async (req) => {
+    const a = await requireAdmin(req, OPS);
+    const p = await verifyPayment(req.params.id, 'admin');
+    await audit(pool, a, 'payment.recheck', 'payment', req.params.id, null, undefined, { status: p?.status });
+    return { status: p?.status, entitlement: p?.entitlement_status };
+  });
+
+  // ---------- dispatch ----------
+  app.get('/api/admin/dispatch', async (req) => {
+    await requireAdmin(req, OPS);
+    const s = await getSettings();
+    const counts = await many(pool, 'SELECT status, COUNT(*)::int AS n FROM dispatch_jobs GROUP BY status');
+    const problems = await many(pool,
+      `SELECT j.id, j.channel, j.status, j.attempts, j.last_error, j.last_attempt_at, j.next_attempt_at
+       FROM dispatch_jobs j WHERE j.status IN ('failed','requires_attention','retry') ORDER BY j.updated_at DESC LIMIT 200`);
+    return { dispatchAt: s.private_dispatch_at, paused: s.dispatch_paused, counts, problems };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/admin/dispatch/:id/retry', async (req) => {
+    const a = await requireAdmin(req, OPS);
+    const { reason } = parse(reasonSchema, req.body);
+    const j = await one(pool, "UPDATE dispatch_jobs SET status='retry', next_attempt_at=now(), updated_at=now() WHERE id=$1 AND status IN ('failed','requires_attention') RETURNING id", [req.params.id]);
+    if (!j) throw bad('not_retryable', 'Only failed or attention-needed jobs can be retried.');
+    await audit(pool, a, 'dispatch.retry', 'dispatch_job', req.params.id, reason);
+    return { ok: true };
+  });
+
+  for (const [action, value] of [['pause', true], ['resume', false]] as const) {
+    app.post(`/api/admin/dispatch/${action}`, async (req) => {
+      const a = await requireAdmin(req, OPS);
+      const { reason } = parse(reasonSchema, req.body);
+      const s = await getSettings(pool, true);
+      await setSetting(pool, 'dispatch_paused', value);
+      await audit(pool, a, `dispatch.${action}`, 'settings', 'dispatch_paused', reason, s.dispatch_paused, value);
+      return { paused: value };
+    });
+  }
+
+  // ---------- moderation (public submissions only; private messages never appear here) ----------
+  app.get<{ Querystring: { status?: string; q?: string } }>('/api/admin/moderation', async (req) => {
+    await requireAdmin(req, MOD);
+    const params: unknown[] = [req.query.status ?? 'pending'];
+    let where = 'public_consent = true AND moderation_status=$1';
+    if (req.query.q) { params.push(`%${req.query.q}%`); where += ` AND message_content ILIKE $${params.length}`; }
+    return { items: await many(pool,
+      `SELECT id, message_content, category, event_period, display_name, country, country_display_consent, moderation_status,
+              moderation_reason, created_at, approved_at, moderated_at
+       FROM public_submissions WHERE ${where} ORDER BY created_at ${params[0] === 'pending' ? 'ASC' : 'DESC'} LIMIT 200`, params) };
+  });
+
+  const modActions: Record<string, { to: string; from: string[]; needsReason: boolean }> = {
+    approve: { to: 'approved', from: ['pending', 'flagged', 'rejected'], needsReason: false },
+    reject: { to: 'rejected', from: ['pending', 'flagged'], needsReason: true },
+    flag: { to: 'flagged', from: ['pending', 'approved'], needsReason: true },
+    remove: { to: 'removed', from: ['approved', 'flagged'], needsReason: true },
+  };
+  for (const [name, rule] of Object.entries(modActions)) {
+    app.post<{ Params: { id: string } }>(`/api/admin/moderation/:id/${name}`, async (req) => {
+      const a = await requireAdmin(req, MOD);
+      const body = parse(z.object({ reason: z.string().trim().max(500).optional() }), req.body ?? {});
+      if (rule.needsReason && (!body.reason || body.reason.length < 3)) throw bad('reason_required', 'A reason is required.');
+      return tx(async (c) => {
+        const row = await one(c, 'SELECT id, moderation_status, public_consent FROM public_submissions WHERE id=$1 FOR UPDATE', [req.params.id]);
+        if (!row || !row.public_consent) throw notFound();
+        if (!rule.from.includes(row.moderation_status)) throw bad('bad_state', `Cannot ${name} a ${row.moderation_status} message.`);
+        await c.query(
+          `UPDATE public_submissions SET moderation_status=$2, moderation_reason=$3, moderated_by=$4, moderated_at=now(),
+             approved_at = CASE WHEN $2='approved' THEN now() ELSE approved_at END WHERE id=$1`,
+          [row.id, rule.to, body.reason ?? null, a.id]);
+        await audit(c, a, `moderation.${name}`, 'public_submission', row.id, body.reason ?? null, { status: row.moderation_status }, { status: rule.to });
+        return { ok: true, status: rule.to };
+      });
+    });
+  }
+
+  // ---------- settings ----------
+  app.get('/api/admin/settings', async (req) => {
+    await requireAdmin(req, OPS);
+    const s = await getSettings(pool, true);
+    const { pesapal_ipn_id, pesapal_ipn_url, ...rest } = s;
+    return { settings: rest, defaults: DEFAULT_SETTINGS };
+  });
+
+  app.put('/api/admin/settings', async (req) => {
+    const a = await requireAdmin(req, OWNER);
+    const b = parse(z.object({ changes: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(500) }), req.body);
+    const editable = Object.keys(DEFAULT_SETTINGS).filter((k) => !k.startsWith('pesapal_')) as SettingKey[];
+    return tx(async (c: pg.PoolClient) => {
+      const before = await getSettings(c, true);
+      for (const [k, v] of Object.entries(b.changes)) {
+        if (!editable.includes(k as SettingKey)) throw bad('unknown_setting', `Unknown setting ${k}.`);
+        const def = (DEFAULT_SETTINGS as any)[k];
+        if (typeof def === 'number' && (typeof v !== 'number' || !Number.isInteger(v) || v < 0)) throw bad('bad_value', `${k} must be a whole number.`);
+        if (typeof def === 'boolean' && typeof v !== 'boolean') throw bad('bad_value', `${k} must be true or false.`);
+        if (typeof def === 'string' && k.endsWith('_at') && (typeof v !== 'string' || Number.isNaN(Date.parse(v)))) throw bad('bad_value', `${k} must be a date-time.`);
+        if (k.startsWith('price_') && (v as number) < 100) throw bad('bad_value', 'Prices are in cents and must be at least 100 (KES 1).');
+        await setSetting(c, k as SettingKey, v);
+        await audit(c, a, 'settings.update', 'settings', k, b.reason, (before as any)[k], v);
+      }
+      return { settings: await getSettings(c, true) };
+    });
+  });
+
+  // ---------- audit, health, reports ----------
+  app.get('/api/admin/audit', async (req) => {
+    await requireAdmin(req, OWNER);
+    return { items: await many(pool,
+      `SELECT l.*, a.name AS admin_name FROM admin_audit_logs l LEFT JOIN admin_users a ON a.id = l.admin_id ORDER BY l.created_at DESC LIMIT 300`) };
+  });
+
+  app.get('/api/admin/health', async (req) => {
+    await requireAdmin(req, OPS);
+    return { events: await many(pool, 'SELECT * FROM system_events ORDER BY created_at DESC LIMIT 200') };
+  });
+
+  app.get('/api/admin/reports', async (req) => {
+    await requireAdmin(req, OPS);
+    const daily = await many(pool,
+      `SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'Africa/Nairobi'), 'YYYY-MM-DD') AS day, COUNT(*)::int AS participants
+       FROM participants GROUP BY 1 ORDER BY 1`);
+    const revenue = await many(pool,
+      `SELECT purpose, COUNT(*)::int AS n, SUM(amount_minor)::bigint AS amount_minor FROM payments WHERE status='completed' GROUP BY purpose ORDER BY purpose`);
+    const conversion = await one(pool,
+      `SELECT COUNT(*)::int AS created, COUNT(*) FILTER (WHERE status='completed')::int AS completed FROM payments`);
+    const queue = await one(pool,
+      `SELECT AVG(EXTRACT(EPOCH FROM (called_at - joined_at)))::int AS avg_wait_seconds,
+              COUNT(*) FILTER (WHERE status='completed')::int AS completed, COUNT(*) FILTER (WHERE status='skipped')::int AS skipped
+       FROM world_queue_entries`);
+    const dispatch = await many(pool, 'SELECT channel, status, COUNT(*)::int AS n FROM dispatch_jobs GROUP BY channel, status');
+    const moderation = await many(pool, 'SELECT moderation_status, COUNT(*)::int AS n FROM public_submissions GROUP BY 1');
+    const countries = await many(pool,
+      `SELECT country, COUNT(*)::int AS n FROM public_submissions WHERE country_display_consent AND country IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 30`);
+    return { daily, revenue, conversion, queue, dispatch, moderation, countries };
+  });
+
+  // Operational view of one private message's delivery, without its content.
+  app.get<{ Params: { id: string } }>('/api/admin/dispatch/:id', async (req) => {
+    const a = await requireAdmin(req, OPS);
+    const j = await one(pool,
+      `SELECT j.*, m.recipient_contact_type, m.recipient_contact_enc FROM dispatch_jobs j JOIN personal_messages m ON m.id=j.message_id WHERE j.id=$1`, [req.params.id]);
+    if (!j) throw notFound();
+    const contact = decrypt(j.recipient_contact_enc);
+    const masked = j.recipient_contact_type === 'email' ? contact.replace(/^(.).*(@.*)$/, '$1***$2') : contact.replace(/.(?=.{3})/g, '*');
+    const attempts = await many(pool, 'SELECT attempt, outcome, provider_reference, error, created_at FROM dispatch_attempts WHERE job_id=$1 ORDER BY id', [j.id]);
+    await audit(pool, a, 'dispatch.inspect', 'dispatch_job', j.id, null);
+    delete j.recipient_contact_enc;
+    return { job: { ...j, recipient: masked }, attempts };
+  });
+}

@@ -1,0 +1,123 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Countdown } from '../components/Countdown';
+import { Story } from '../components/Story';
+import { Choices } from '../components/Choices';
+import { WishCard, Wish } from '../components/WishCard';
+import { api } from '../lib/api';
+import { useServer, formatNairobi } from '../lib/server';
+import { FAQ_ITEMS } from './Faq';
+
+export function Home() {
+  const { settings } = useServer();
+  const [wishes, setWishes] = useState<Wish[]>([]);
+  useEffect(() => {
+    let stop = false;
+    const load = () => api<any>('GET', '/api/public-stream?limit=6', undefined, { participant: false }).then((r) => !stop && setWishes(r.items)).catch(() => {});
+    load();
+    const id = setInterval(load, 30_000);
+    return () => { stop = true; clearInterval(id); };
+  }, []);
+  const stars = useMemo(() => Array.from({ length: 60 }, () => ({ left: Math.random() * 100, top: Math.random() * 100, delay: Math.random() * 4 })), []);
+
+  return (
+    <>
+      <section className="hero">
+        <div className="stars" aria-hidden="true">
+          {stars.map((s, i) => <span key={i} className="star" style={{ left: `${s.left}%`, top: `${s.top}%`, animationDelay: `${s.delay}s` }} />)}
+        </div>
+        <div className="container">
+          <p className="eyebrow">One World · One Queue · One Moment</p>
+          <h1>THE LAST WISH</h1>
+          <p className="headline">Some words deserve a moment of their own.</p>
+          <p className="lede">Before one year becomes another, there are things we want to say. A wish. A confession. A thank you. A final thought. Give your words a place in the moment the world begins again.</p>
+          <div className="row">
+            <Link className="btn" to="/begin">Enter the experience</Link>
+            <a className="btn ghost" href="#how">Explore how it works</a>
+          </div>
+          <Countdown />
+        </div>
+      </section>
+
+      <section className="section" id="how">
+        <div className="container">
+          <div className="center narrow" style={{ marginBottom: '2.5rem' }}>
+            <p className="eyebrow">How it works</p>
+            <h2>Two ways to be heard</h2>
+          </div>
+          <div className="grid-2">
+            <div className="card">
+              <h3>World Queue</h3>
+              <p className="muted" style={{ fontFamily: 'var(--serif)', fontStyle: 'italic', fontSize: '1.2rem' }}>One world. Thousands of voices. Your moment to speak.</p>
+              <ol className="steps">
+                <li>Join a shared queue and get your number.</li>
+                <li>Wait for your turn. Each segment of 30 people writes one at a time.</li>
+                <li>When you are called, enter your writing room.</li>
+                <li>Write your message to the world: 60 seconds, 100 words.</li>
+                <li>Extend your time if you need to.</li>
+              </ol>
+            </div>
+            <div className="card">
+              <h3>Personal Messages</h3>
+              <p className="muted" style={{ fontFamily: 'var(--serif)', fontStyle: 'italic', fontSize: '1.2rem' }}>Some words are meant for someone specific.</p>
+              <ol className="steps">
+                <li>Enter your own private writing room. No queue.</li>
+                <li>Address a message to someone: their name and email or phone.</li>
+                <li>Write inside a golden envelope.</li>
+                <li>Save as many messages as you like during your 5 minutes.</li>
+                <li>Every envelope is sent at midnight on 1 January 2027.</li>
+              </ol>
+            </div>
+          </div>
+          <div style={{ marginTop: '2rem' }}><Story /></div>
+        </div>
+      </section>
+
+      <section className="section" id="choose" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <div className="center narrow" style={{ marginBottom: '2.5rem' }}>
+            <p className="eyebrow">Choose your experience</p>
+            <h2>Where will your words go?</h2>
+          </div>
+          <Choices />
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container grid-2">
+          <div className="card">
+            <p className="eyebrow">30 – 31 December 2026</p>
+            <h3>Last Wishes</h3>
+            <p className="muted">Final reflections on 2026. Messages to the world, gratitude, regrets and confessions, gathered until {settings ? formatNairobi(settings.lastWishesClosesAt, { dateStyle: 'long', timeStyle: 'medium' }) : '23:59:59 on 31 December'}.</p>
+          </div>
+          <div className="card">
+            <p className="eyebrow">1 – 3 January 2027</p>
+            <h3>First Wishes</h3>
+            <p className="muted">Hopes, dreams and new beginnings for 2027, gathered until {settings ? formatNairobi(settings.firstWishesClosesAt, { dateStyle: 'long', timeStyle: 'medium' }) : '23:59:59 on 3 January'}. The archive stays open afterwards.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+            <div><p className="eyebrow">Live from the world</p><h2 style={{ margin: 0 }}>Wishes</h2></div>
+            <Link className="btn ghost" to="/wishes">See all</Link>
+          </div>
+          {wishes.length === 0
+            ? <p className="muted">The first wishes will appear here once the event opens on 30 December. Every public message is reviewed before it appears.</p>
+            : <div className="stream">{wishes.map((w) => <WishCard key={w.id} w={w} />)}</div>}
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="narrow">
+          <p className="eyebrow center">Questions</p>
+          <h2 className="center">Before you begin</h2>
+          {FAQ_ITEMS.slice(0, 5).map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+          <p className="center" style={{ marginTop: '1.5rem' }}><Link to="/faq">All questions</Link></p>
+        </div>
+      </section>
+    </>
+  );
+}

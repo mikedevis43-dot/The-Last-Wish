@@ -1,0 +1,234 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { config } from '../config.js';
+import { pool, one } from '../db.js';
+import { bad } from '../errors.js';
+import { getSettings, publicSettings, eventPeriod, PURPOSE_PRICE_KEY } from '../settings.js';
+import { startParticipant, requireParticipant, findParticipant, participantRef } from '../participants.js';
+import { getSession, startPersonalSession, sessionForParticipant, settleExpiry, sessionView } from '../sessions.js';
+import { queueStatus, enterRoom, finishTurn, hasCompletedWorldTurn } from '../queue.js';
+import { createPayment, verifyPayment, paymentView, findPaymentByProviderRef } from '../payments/service.js';
+import { mockSetOutcome } from '../payments/mock.js';
+import {
+  savePersonalMessage, personalMessageStatus, listMyPersonalMessages, openRecipientMessage,
+  submitWorldMessage, publicStream, PUBLIC_CATEGORIES,
+} from '../messages.js';
+
+function parse<T>(schema: z.ZodType<T>, data: unknown): T {
+  const r = schema.safeParse(data);
+  if (!r.success) throw bad('invalid_input', r.error.issues[0]?.message ?? 'Invalid input.');
+  return r.data;
+}
+
+// Many Kenyan mobile users share carrier NAT addresses, so limits are generous and scalable.
+const rl = (n: number) => Math.ceil(n * Number(process.env.RATE_LIMIT_SCALE ?? 3));
+
+const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, 'Invalid reference.');
+
+export async function publicRoutes(app: FastifyInstance) {
+  app.get('/api/time', async () => {
+    const s = await getSettings();
+    return { serverNow: Date.now(), period: eventPeriod(s), settings: publicSettings(s), categories: PUBLIC_CATEGORIES };
+  });
+
+  app.get('/api/health', async () => {
+    await pool.query('SELECT 1');
+    return { ok: true };
+  });
+
+  // ---------- participants ----------
+  app.post('/api/participants/start', { config: { rateLimit: { max: rl(20), timeWindow: '1 minute' } } }, async () => {
+    const { participant, reference } = await startParticipant();
+    return { participantRef: reference, participantId: participant.id };
+  });
+
+  app.get('/api/participants/me', async (req) => {
+    const p = await requireParticipant(req);
+    const sessions = await pool.query(
+      `SELECT * FROM sessions WHERE participant_id=$1 AND status IN ('ready','active') ORDER BY created_at DESC LIMIT 20`, [p.id]);
+    const entries = await pool.query(
+      `SELECT e.id, e.queue_number, e.status, s.segment_number FROM world_queue_entries e JOIN world_queue_segments s ON s.id=e.segment_id
+       WHERE e.participant_id=$1 AND e.status IN ('waiting','called','writing') ORDER BY e.joined_at DESC LIMIT 20`, [p.id]);
+    const active = [];
+    for (const row of sessions.rows) {
+      const settled = await settleExpiry(pool, row);
+      if (settled.status === 'ready' || settled.status === 'active') active.push(sessionView(settled));
+    }
+    return {
+      participantId: p.id,
+      activeSessions: active,
+      activeQueueEntries: entries.rows.map((e) => ({ entryId: e.id, queueNumber: e.queue_number, status: e.status, segmentNumber: e.segment_number })),
+    };
+  });
+
+  // ---------- sessions ----------
+  app.get<{ Params: { id: string } }>('/api/sessions/:id', async (req) => {
+    const p = await requireParticipant(req);
+    return getSession(req.params.id, p.id);
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/start', async (req) => {
+    const p = await requireParticipant(req);
+    return startPersonalSession(req.params.id, p.id);
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/finish', async (req) => {
+    const p = await requireParticipant(req);
+    const s = await sessionForParticipant(pool, req.params.id, p.id);
+    if (s.session_type === 'world' && s.queue_entry_id) {
+      await finishTurn(s.queue_entry_id, p.id);
+    } else {
+      await pool.query("UPDATE sessions SET status='finished', ended_at=now(), end_reason='participant_finished', updated_at=now() WHERE id=$1 AND status='active'", [s.id]);
+    }
+    return getSession(s.id, p.id);
+  });
+
+  // ---------- world queue ----------
+  app.get<{ Params: { id: string } }>('/api/world-queue/:id', async (req) => {
+    const p = await requireParticipant(req);
+    return queueStatus(req.params.id, p.id);
+  });
+
+  app.post<{ Params: { id: string } }>('/api/world-queue/:id/enter', async (req) => {
+    const p = await requireParticipant(req);
+    const sessionId = await enterRoom(req.params.id, p.id);
+    return getSession(sessionId, p.id);
+  });
+
+  app.post<{ Params: { id: string } }>('/api/world-queue/:id/finish', async (req) => {
+    const p = await requireParticipant(req);
+    await finishTurn(req.params.id, p.id);
+    return queueStatus(req.params.id, p.id);
+  });
+
+  app.post('/api/world-messages', { config: { rateLimit: { max: rl(10), timeWindow: '1 minute' } } }, async (req) => {
+    const p = await requireParticipant(req);
+    const b = parse(z.object({
+      sessionId: uuid,
+      message: z.string().max(4000),
+      category: z.string().max(60).default('Messages to the World'),
+      publicConsent: z.boolean(),
+      displayName: z.string().max(80).optional(),
+      country: z.string().max(80).optional(),
+      countryConsent: z.boolean().optional(),
+      clientRequestId: z.string().max(64).optional(),
+    }), req.body);
+    return submitWorldMessage({ participantId: p.id, ...b });
+  });
+
+  // ---------- personal messages ----------
+  app.post('/api/personal-messages/save', { config: { rateLimit: { max: rl(20), timeWindow: '1 minute' } } }, async (req) => {
+    const p = await requireParticipant(req);
+    const b = parse(z.object({
+      sessionId: uuid,
+      recipientName: z.string().max(200),
+      contactType: z.enum(['email', 'phone']),
+      contact: z.string().max(300),
+      message: z.string().max(4000),
+      senderName: z.string().max(120).optional(),
+      clientRequestId: z.string().max(64).optional(),
+    }), req.body);
+    return savePersonalMessage({ participantId: p.id, ...b });
+  });
+
+  app.get<{ Params: { id: string } }>('/api/personal-messages/:id/status', async (req) => {
+    const p = await requireParticipant(req);
+    return personalMessageStatus(req.params.id, p.id);
+  });
+
+  app.get('/api/personal-messages', async (req) => {
+    const p = await requireParticipant(req);
+    return { items: await listMyPersonalMessages(p.id) };
+  });
+
+  // ---------- recipient ----------
+  app.get<{ Params: { token: string } }>('/api/recipient-messages/:token', { config: { rateLimit: { max: rl(30), timeWindow: '1 minute' } } }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-Robots-Tag', 'noindex');
+    return openRecipientMessage(req.params.token, false);
+  });
+
+  app.post<{ Params: { token: string } }>('/api/recipient-messages/:token/open', { config: { rateLimit: { max: rl(30), timeWindow: '1 minute' } } }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return openRecipientMessage(req.params.token, true);
+  });
+
+  // ---------- public stream ----------
+  app.get<{ Querystring: { period?: string; before?: string; limit?: string } }>('/api/public-stream', async (req) => {
+    return publicStream({ period: req.query.period, before: req.query.before, limit: Number(req.query.limit ?? 20) });
+  });
+
+  app.get<{ Querystring: { period?: string; before?: string } }>('/api/public-archive', async (req) => {
+    return publicStream({ period: req.query.period, before: req.query.before, limit: 50 });
+  });
+
+  // ---------- payments ----------
+  app.post('/api/payments/create', { config: { rateLimit: { max: rl(10), timeWindow: '1 minute' } } }, async (req) => {
+    const p = await requireParticipant(req);
+    const b = parse(z.object({
+      purpose: z.enum(['world_entry', 'personal_entry', 'world_extension', 'personal_extension', 'switch_to_world', 'switch_to_personal']),
+      sessionId: uuid.optional(),
+      queueEntryId: uuid.optional(),
+      phone: z.string().max(30).optional(),
+      email: z.string().max(254).optional(),
+    }), req.body);
+    const phone = b.phone?.trim() || undefined;
+    const email = b.email?.trim() || undefined;
+    return createPayment({ participantId: p.id, purpose: b.purpose, sessionId: b.sessionId, queueEntryId: b.queueEntryId, billing: { phone, email } });
+  });
+
+  // Server-side price for what the participant is about to buy (e.g. returning participants pay less).
+  app.get<{ Querystring: { purpose?: string } }>('/api/payments/quote', async (req) => {
+    const p = await requireParticipant(req);
+    const s = await getSettings();
+    let purpose = String(req.query.purpose ?? '');
+    if (!(purpose in PURPOSE_PRICE_KEY)) throw bad('invalid_input', 'Unknown purpose.');
+    if (purpose === 'world_entry' && await hasCompletedWorldTurn(pool, p.id)) purpose = 'world_return';
+    return { purpose, amountMinor: Number(s[PURPOSE_PRICE_KEY[purpose as keyof typeof PURPOSE_PRICE_KEY]]), currency: 'KES' };
+  });
+
+  app.get<{ Params: { id: string } }>('/api/payments/:id', async (req) => {
+    const p = await requireParticipant(req);
+    const v = await paymentView(req.params.id, p.id);
+    if (v.status === 'pending') {
+      await verifyPayment(v.id, 'poll');
+      return paymentView(req.params.id, p.id);
+    }
+    return v;
+  });
+
+  app.post<{ Params: { id: string } }>('/api/payments/:id/verify', { config: { rateLimit: { max: rl(20), timeWindow: '1 minute' } } }, async (req) => {
+    const p = await requireParticipant(req);
+    await paymentView(req.params.id, p.id); // ownership check
+    await verifyPayment(req.params.id, 'verify');
+    return paymentView(req.params.id, p.id);
+  });
+
+  // Pesapal IPN (registered as GET). We never trust the notification itself: it only triggers a status check.
+  const ipnHandler = async (req: any) => {
+    const q = { ...(req.query ?? {}), ...(typeof req.body === 'object' ? req.body : {}) };
+    const trackingId = String(q.OrderTrackingId ?? q.orderTrackingId ?? '');
+    const merchantRef = String(q.OrderMerchantReference ?? q.orderMerchantReference ?? '');
+    const type = String(q.OrderNotificationType ?? q.orderNotificationType ?? 'IPNCHANGE');
+    const pay = trackingId || merchantRef ? await findPaymentByProviderRef(trackingId, merchantRef) : null;
+    if (pay) await verifyPayment(pay.id, 'ipn');
+    return { orderNotificationType: type, orderTrackingId: trackingId, orderMerchantReference: merchantRef, status: pay ? 200 : 500 };
+  };
+  app.get('/api/payments/pesapal/ipn', ipnHandler);
+  app.post('/api/payments/pesapal/ipn', ipnHandler);
+  app.post('/api/payments/pesapal/callback', ipnHandler);
+
+  // ---------- dev only: simulated checkout ----------
+  if (!config.isProd && config.payments.provider === 'mock') {
+    app.post('/api/dev/mock-pay', async (req) => {
+      const b = parse(z.object({ tracking: z.string(), outcome: z.enum(['completed', 'failed', 'tamper']) }), req.body);
+      const ok = mockSetOutcome(b.tracking, b.outcome);
+      const pay = await one(pool, 'SELECT id FROM payments WHERE provider_reference=$1', [b.tracking]);
+      if (pay) await verifyPayment(pay.id, 'ipn');
+      return { ok, paymentId: pay?.id ?? null };
+    });
+  }
+
+  // Unused hook kept for symmetry with blueprint naming.
+  app.get('/api/participants/check', async (req) => ({ valid: !!(await findParticipant(pool, participantRef(req))) }));
+}
