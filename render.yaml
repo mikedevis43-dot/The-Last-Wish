@@ -6,7 +6,7 @@ services:
     name: last-wish
     runtime: node
     region: frankfurt # closest Render region to Nairobi
-    plan: standard
+    plan: starter # testing phase; upgrade to standard (or higher) before 30 Dec
     buildCommand: npm ci --prefix server && npm ci --prefix web && npm run build --prefix web && npm run build --prefix server
     startCommand: npm start --prefix server
     healthCheckPath: /api/health
@@ -55,5 +55,5 @@ services:
 databases:
   - name: last-wish-db
     region: frankfurt
-    plan: basic-1gb
+    plan: basic-256mb # testing phase; upgrade to basic-1gb or larger before 30 Dec
     postgresMajorVersion: "16"
