@@ -46,7 +46,9 @@ services:
       - key: EMAIL_PROVIDER
         value: brevo
       - key: BREVO_API_KEY
-        sync: false
+        sync: false # API key (xkeysib-...) or SMTP key (xsmtpsib-...)
+      - key: BREVO_SMTP_LOGIN
+        value: c89bd6001@smtp-brevo.com
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM

@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer';
 import { config } from '../config.js';
 
 export interface SendResult { providerReference: string | null }
@@ -40,6 +41,8 @@ export function parseFrom(from: string): { name: string; email: string } {
 
 /** Email via Brevo's transactional API (free plan, sender verified in Brevo). */
 async function sendBrevo(to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
+  // An SMTP key (xsmtpsib-...) only works on Brevo's SMTP relay, not the HTTP API.
+  if (config.email.brevoKey.startsWith('xsmtpsib-')) return sendBrevoSmtp(to, subject, html, text, idempotencyKey);
   const res = await fetch(`${process.env.BREVO_BASE_URL ?? 'https://api.brevo.com'}/v3/smtp/email`, {
     method: 'POST',
     headers: { 'api-key': config.email.brevoKey, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -60,6 +63,38 @@ async function sendBrevo(to: string, subject: string, html: string, text: string
   // 400 = bad request (e.g. invalid address); 401/403 = key or sender problem, worth retrying after a fix; 429 = daily cap, retry later.
   if (res.status === 400) throw new PermanentSendError(msg);
   throw new Error(msg);
+}
+
+let smtp: nodemailer.Transporter | null = null;
+function brevoSmtp() {
+  smtp ??= nodemailer.createTransport({
+    host: process.env.BREVO_SMTP_HOST ?? 'smtp-relay.brevo.com',
+    port: Number(process.env.BREVO_SMTP_PORT ?? 587),
+    secure: false,
+    auth: { user: process.env.BREVO_SMTP_LOGIN ?? '', pass: config.email.brevoKey },
+    pool: true,
+    maxConnections: 3,
+    connectionTimeout: 15000,
+    socketTimeout: 20000,
+  });
+  return smtp;
+}
+
+async function sendBrevoSmtp(to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
+  const from = parseFrom(config.email.from);
+  try {
+    const info = await brevoSmtp().sendMail({
+      from: { name: from.name, address: from.email }, to, subject, html, text,
+      headers: { 'X-Last-Wish-Job': idempotencyKey },
+    });
+    return { providerReference: info.messageId ?? null };
+  } catch (e: any) {
+    const code = Number(e?.responseCode ?? 0);
+    const msg = `Brevo SMTP ${code || e?.code || ''}: ${String(e?.response ?? e?.message ?? 'error').slice(0, 200)}`;
+    if (code >= 550 && code <= 553) throw new PermanentSendError(msg); // recipient rejected
+    if (code >= 400 && code < 500) throw new RateLimitedError(msg); // deferred, usually the daily cap
+    throw new Error(msg);
+  }
 }
 
 /** SMS via Africa's Talking. */
