@@ -85,7 +85,7 @@ p { margin: 0 0 1em; }
 .nav { display: flex; gap: 1.25rem; align-items: center; }
 .nav a { color: var(--muted); text-decoration: none; font-size: 0.85rem; }
 .nav a:hover, .nav a[aria-current='page'] { color: var(--ink); }
-.nav-toggle { display: none; background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 0.45rem 0.7rem; }
+.nav-toggle { display: none; background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 0.45rem 0.9rem; min-height: 44px; }
 @media (max-width: 760px) {
   .nav-toggle { display: inline-block; }
   .nav { display: none; position: absolute; top: 64px; left: 0; right: 0; flex-direction: column; background: var(--night-2); padding: 1rem 1.25rem 1.5rem; border-bottom: 1px solid var(--line); align-items: flex-start; }
@@ -94,7 +94,7 @@ p { margin: 0 0 1em; }
 }
 .footer { border-top: 1px solid rgba(201,162,75,0.1); padding: 3rem 0 4rem; color: var(--muted); font-size: 0.875rem; }
 .footer .container { display: grid; gap: 1.5rem; grid-template-columns: 2fr 1fr 1fr; }
-.footer a { color: var(--muted); text-decoration: none; display: block; padding: 0.2rem 0; }
+.footer a { color: var(--muted); text-decoration: none; display: block; padding: 0.55rem 0; }
 .footer a:hover { color: var(--ink); }
 @media (max-width: 760px) { .footer .container { grid-template-columns: 1fr 1fr; } .footer .container > :first-child { grid-column: 1 / -1; } }
 
@@ -139,9 +139,11 @@ p { margin: 0 0 1em; }
 @keyframes sceneIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .story-controls { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap; justify-content: center; }
 .dots { display: flex; gap: 0.4rem; }
-.dot { width: 34px; height: 6px; border-radius: 3px; background: rgba(201,162,75,0.2); border: 0; padding: 0; cursor: pointer; position: relative; overflow: hidden; }
-.dot[aria-current='true'] { background: rgba(201,162,75,0.35); }
-.dot .fill { position: absolute; inset: 0; background: var(--gold); transform-origin: left; }
+/* 6px bar drawn inside a 28px-tall button so it is easy to tap. */
+.dot { width: 34px; height: 28px; border: 0; padding: 0; cursor: pointer; position: relative; background: none; }
+.dot::before { content: ''; position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: rgba(201,162,75,0.2); }
+.dot[aria-current='true']::before { background: rgba(201,162,75,0.35); }
+.dot .fill { position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: var(--gold); transform-origin: left; }
 .queue-art { display: flex; gap: 6px; justify-content: center; margin-bottom: 1rem; flex-wrap: wrap; }
 .queue-art i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--gold-dim); display: block; }
 .queue-art i.on { background: var(--gold); box-shadow: 0 0 12px var(--gold); }
