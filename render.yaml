@@ -7,7 +7,7 @@ services:
     runtime: node
     region: frankfurt # closest Render region to Nairobi
     plan: free # sleeps after 15 min idle; KEEPALIVE_URL keeps it awake. 512 MB RAM, shared CPU.
-    buildCommand: npm ci --prefix server && npm ci --prefix web && npm run build --prefix web && npm run build --prefix server
+    buildCommand: npm ci --include=dev --prefix server && npm ci --include=dev --prefix web && npm run build --prefix web && npm run build --prefix server
     startCommand: npm start --prefix server
     healthCheckPath: /api/health
     envVars:
