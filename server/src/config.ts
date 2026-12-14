@@ -14,7 +14,7 @@ export const config = {
   databaseUrl: req('DATABASE_URL', isProd ? undefined : 'postgres://postgres@localhost:5432/lastwish?host=/tmp'),
   databaseSsl: process.env.DATABASE_SSL === 'true',
   // Public base URL of the site, used for Pesapal callback, IPN and recipient links.
-  appUrl: req('APP_URL', isProd ? undefined : 'http://localhost:8080').replace(/\/$/, ''),
+  appUrl: req('APP_URL', process.env.RENDER_EXTERNAL_URL || (isProd ? undefined : 'http://localhost:8080')).replace(/\/$/, ''),
   // 32-byte key, base64. Encrypts private message content and recipient contacts.
   messageKey: req('MESSAGE_ENCRYPTION_KEY', isProd ? undefined : 'ZGV2LWtleS1kZXYta2V5LWRldi1rZXktZGV2LWtleSE='),
   // Separate secret for hashing participant references and tokens.

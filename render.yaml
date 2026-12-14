@@ -6,7 +6,7 @@ services:
     name: last-wish
     runtime: node
     region: frankfurt # closest Render region to Nairobi
-    plan: starter # testing phase; upgrade to standard (or higher) before 30 Dec
+    plan: free # sleeps after 15 min idle; KEEPALIVE_URL keeps it awake. 512 MB RAM, shared CPU.
     buildCommand: npm ci --prefix server && npm ci --prefix web && npm run build --prefix web && npm run build --prefix server
     startCommand: npm start --prefix server
     healthCheckPath: /api/health
@@ -17,8 +17,9 @@ services:
         fromDatabase: { name: last-wish-db, property: connectionString }
       - key: RUN_WORKER
         value: "true"
-      - key: APP_URL
-        sync: false # e.g. https://thelastwish.co.ke
+      # APP_URL defaults to Render's own onrender.com address (RENDER_EXTERNAL_URL). Set it when a custom domain is added.
+      - key: KEEPALIVE_URL
+        value: auto # pings RENDER_EXTERNAL_URL/api/health every 10 min
       - key: MESSAGE_ENCRYPTION_KEY
         generateValue: true # Render generates a base64 256-bit value once. Never change it: saved private messages depend on it.
       - key: TOKEN_HASH_SECRET
@@ -55,5 +56,5 @@ services:
 databases:
   - name: last-wish-db
     region: frankfurt
-    plan: basic-256mb # testing phase; upgrade to basic-1gb or larger before 30 Dec
+    plan: free # 1 GB, no backups, expires 30 days after creation (created 14 Dec 2026 -> ~13 Jan 2027)
     postgresMajorVersion: "16"
