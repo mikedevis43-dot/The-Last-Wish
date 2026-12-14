@@ -105,7 +105,7 @@ export function Home() {
             <Link className="btn ghost" to="/wishes">See all</Link>
           </div>
           {wishes.length === 0
-            ? <p className="muted">The first wishes will appear here once the event opens on 30 December. Every public message is reviewed before it appears.</p>
+            ? <p className="muted">The first wishes will appear here once the event opens on 20 December. Every public message is reviewed before it appears.</p>
             : <div className="stream">{wishes.map((w) => <WishCard key={w.id} w={w} />)}</div>}
         </div>
       </section>

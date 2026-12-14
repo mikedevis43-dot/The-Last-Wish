@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { pool, one } from '../db.js';
-import { bad } from '../errors.js';
+import { bad, AppError } from '../errors.js';
 import { getSettings, publicSettings, eventPeriod, PURPOSE_PRICE_KEY } from '../settings.js';
 import { startParticipant, requireParticipant, findParticipant, participantRef } from '../participants.js';
 import { getSession, startPersonalSession, sessionForParticipant, settleExpiry, sessionView } from '../sessions.js';
@@ -164,6 +164,11 @@ export async function publicRoutes(app: FastifyInstance) {
 
   // ---------- payments ----------
   app.post('/api/payments/create', { config: { rateLimit: { max: rl(10), timeWindow: '1 minute' } } }, async (req) => {
+    // Safety: on the public site, never take payments through Pesapal's sandbox (no real money would move).
+    if (config.isProd && config.payments.provider === 'pesapal' && config.payments.pesapalEnv === 'sandbox'
+        && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
+      throw new AppError(503, 'payments_not_live', 'Payments are not open yet. Please check back shortly.');
+    }
     const p = await requireParticipant(req);
     const b = parse(z.object({
       purpose: z.enum(['world_entry', 'personal_entry', 'world_extension', 'personal_extension', 'switch_to_world', 'switch_to_personal']),

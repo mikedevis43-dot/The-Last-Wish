@@ -3,8 +3,8 @@ import { pool, Db } from './db.js';
 /** All times are stored as ISO strings with explicit +03:00 (Africa/Nairobi, no DST). */
 export const DEFAULT_SETTINGS = {
   event_timezone: 'Africa/Nairobi',
-  participation_opens_at: '2026-12-30T00:00:00+03:00',
-  last_wishes_opens_at: '2026-12-30T00:00:00+03:00',
+  participation_opens_at: '2026-12-20T00:00:00+03:00',
+  last_wishes_opens_at: '2026-12-20T00:00:00+03:00',
   last_wishes_closes_at: '2026-12-31T23:59:59+03:00',
   first_wishes_opens_at: '2027-01-01T00:00:00+03:00',
   first_wishes_closes_at: '2027-01-03T23:59:59+03:00',

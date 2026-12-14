@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
 export const FAQ_ITEMS = [
-  { q: 'What is The Last Wish?', a: 'A New Year event where you can write a message to the world through the World Queue, or private messages to specific people through Personal Messages. It runs from 30 December 2026 to 3 January 2027, Nairobi time.' },
+  { q: 'What is The Last Wish?', a: 'A New Year event where you can write a message to the world through the World Queue, or private messages to specific people through Personal Messages. It runs from 20 December 2026 to 3 January 2027, Nairobi time.' },
   { q: 'How much does it cost?', a: 'World Queue entry is KES 20 for 60 seconds and 100 words. Personal Messages is KES 20 for 5 minutes, with up to 100 words per message. Extensions are KES 20 (2 more minutes in the World Queue, 3 more in Personal Messages). Switching between experiences costs KES 10, and joining another World Queue segment after finishing a turn costs KES 10.' },
   { q: 'How do I pay?', a: 'Through Pesapal’s secure checkout, using M-Pesa, Airtel Money or card. We never see your card or mobile money PIN. Access is only unlocked after Pesapal confirms the payment to our server.' },
   { q: 'When are private messages delivered?', a: 'All private messages are scheduled for 00:00 on 1 January 2027, Nairobi time. Email and SMS networks can add delays, so we cannot promise every message lands at exactly midnight. Messages written after midnight are sent shortly after they are saved.' },
