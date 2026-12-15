@@ -5,9 +5,9 @@ import './reveal.css';
 
 type Stage = 'room' | 'door' | 'envelope' | 'done';
 
-/** The full reveal takes about 20 seconds from the tap: 10 s for the door, 10 s for the envelope. */
-const DOOR_MS = 10000;
-const ENVELOPE_MS = 10000;
+/** The full reveal takes about 20 seconds from the tap: 8.5 s for the door, 11.5 s for the envelope floating out of it. */
+const DOOR_MS = 8500;
+const ENVELOPE_MS = 11500;
 
 // A fixed, evenly scattered starfield (same on every visit).
 const STARS = Array.from({ length: 140 }, (_, i) => {
