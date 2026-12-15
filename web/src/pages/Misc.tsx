@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '../components/envelope.css';
+import { RecipientReveal } from '../components/RecipientReveal';
 import { api, ApiError } from '../lib/api';
 import { formatNairobi, usePrefersReducedMotion, useServer } from '../lib/server';
 import { WishCard, Wish } from '../components/WishCard';
@@ -149,7 +150,9 @@ export function OpenMessage() {
 
   useEffect(() => {
     const meta = document.createElement('meta'); meta.name = 'robots'; meta.content = 'noindex,nofollow'; document.head.appendChild(meta);
-    load();
+    if (token === 'preview') {
+      setData({ recipientName: 'Amani', message: 'Happy New Year. Thank you for every phone call, every laugh and every time you believed in me before I did. This year, I wish you peace, good health and a reason to smile every single day.', senderName: 'Someone who loves you', writtenAt: new Date().toISOString() });
+    } else load();
     return () => { meta.remove(); };
   }, [token]);
 
@@ -173,12 +176,6 @@ export function OpenMessage() {
     const s = Math.floor(left / 1000);
     return [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60];
   })();
-
-  const open = async () => {
-    setPhase(reduced ? 'open' : 'opening');
-    api('POST', `/api/recipient-messages/${encodeURIComponent(token)}/open`, undefined, { participant: false }).catch(() => {});
-    if (!reduced) setTimeout(() => setPhase('open'), 1400);
-  };
 
   return (
     <section className="section">
@@ -204,24 +201,19 @@ export function OpenMessage() {
           </>
         )}
         {data && phase !== 'open' && (
-          <>
-            <h1 style={{ fontSize: 'clamp(2rem, 6vw, 3rem)' }}>{data.recipientName}, someone wrote to you.</h1>
-            <div className={`env-wrap ${phase}`}>
-              <button type="button" className="envelope" onClick={open} aria-label="Open your golden envelope">
-                <span className="letter" aria-hidden="true" /><span className="pocket" aria-hidden="true" /><span className="flap" aria-hidden="true" />
-              </button>
-            </div>
-            <p className="env-hint">Tap the envelope to open it.</p>
-          </>
+          <RecipientReveal recipientName={data.recipientName} reduced={reduced}
+            onOpened={() => { if (token === 'preview') return; api('POST', `/api/recipient-messages/${encodeURIComponent(token)}/open`, undefined, { participant: false }).catch(() => {}); }}
+            onDone={() => setPhase('open')} />
         )}
         {data && phase === 'open' && (
-          <div className="paper" style={{ textAlign: 'left' }}>
+          <div className="paper letter-reveal" style={{ textAlign: 'left' }}>
             <p style={{ fontFamily: 'var(--serif)', fontSize: '1.3rem' }}>Dear {data.recipientName},</p>
             <p style={{ fontFamily: 'var(--serif)', fontSize: '1.45rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{data.message}</p>
             <p style={{ fontFamily: 'var(--serif)', fontSize: '1.2rem', textAlign: 'right' }}>{data.senderName ? `— ${data.senderName}` : '— Someone who wanted you to know'}</p>
             <p className="small" style={{ color: '#6b5a3a' }}>Written {formatNairobi(data.writtenAt)}, Nairobi time</p>
           </div>
         )}
+        {token === 'preview' && phase === 'open' && <p className="small muted">This is a preview with a sample message. <a href="/open/preview">Watch it again</a></p>}
         {data && phase === 'open' && <Link className="btn ghost" to="/">What is The Last Wish?</Link>}
       </div>
     </section>
