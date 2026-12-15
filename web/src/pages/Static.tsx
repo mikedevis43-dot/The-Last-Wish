@@ -36,7 +36,7 @@ export function HowItWorks() {
         <p>For words meant for one person: a partner, a parent, a friend, a colleague.</p>
         <ol>
           <li>Pay KES 20 and enter your own private room. There is no queue.</li>
-          <li>Open the golden envelope and add the recipient’s name and their email or phone number.</li>
+          <li>Open the golden envelope and add the recipient’s name and email. Add their WhatsApp number too if you want to send them a sealed teaser.</li>
           <li>Write up to 100 words and press Send. The envelope only seals once your message is safely saved.</li>
           <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 20.</li>
           <li>At midnight on 1 January 2027 (Nairobi time), every envelope is sent with a private link to open it.</li>
@@ -85,7 +85,7 @@ export function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li>An anonymous participant reference stored in your browser. No account, name or verification is required.</li>
-        <li>For private messages: the recipient’s name, their email or phone number, your message and an optional signature. These are encrypted when stored.</li>
+        <li>For private messages: the recipient’s name, their email address, an optional WhatsApp number, your message and an optional signature. These are encrypted when stored.</li>
         <li>For World Queue messages: your message, the category, and only if you choose, a display name and country.</li>
         <li>For payments: the amount, purpose, status and {PAYMENT_PROVIDER_NAME} references. The phone number or email you enter at checkout is passed to {PAYMENT_PROVIDER_NAME} for your receipt and is not stored by us.</li>
       </ul>
