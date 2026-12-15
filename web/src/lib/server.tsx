@@ -10,6 +10,7 @@ export interface PublicSettings {
   firstWishesClosesAt: string;
   newYearAt: string;
   privateDispatchAt: string;
+  christmasDispatchAt?: string;
   gracePeriodSeconds: number;
   segmentCapacity: number;
   worldSessionSeconds: number;

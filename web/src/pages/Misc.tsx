@@ -138,7 +138,7 @@ export function OpenMessage() {
   const { token = '' } = useParams();
   const reduced = usePrefersReducedMotion();
   const [data, setData] = useState<{ recipientName: string; message: string; senderName: string | null; writtenAt: string } | null>(null);
-  const [sealed, setSealed] = useState<{ recipientName: string; opensAt: string } | null>(null);
+  const [sealed, setSealed] = useState<{ recipientName: string; opensAt: string; occasion?: string } | null>(null);
   const { offsetMs } = useServer();
   const [left, setLeft] = useState(0);
   const [error, setError] = useState('');
@@ -191,7 +191,7 @@ export function OpenMessage() {
                 <span className="seal" aria-hidden="true">W</span>
               </div>
             </div>
-            <p className="env-hint">Sealed until midnight on 1 January 2027 (Nairobi time).</p>
+            <p className="env-hint">{sealed.occasion === 'christmas' ? 'A Christmas wish, sealed until midnight on 25 December 2026' : 'Sealed until midnight on 1 January 2027'} (Nairobi time).</p>
             {left > 0 ? (
               <p aria-live="off" style={{ fontFamily: 'var(--serif)', fontSize: '1.6rem' }}>
                 {parts[0]}d {String(parts[1]).padStart(2, '0')}h {String(parts[2]).padStart(2, '0')}m {String(parts[3]).padStart(2, '0')}s

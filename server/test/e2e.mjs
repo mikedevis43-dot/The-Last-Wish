@@ -46,6 +46,7 @@ async function main() {
   await setSetting('last_wishes_closes_at', new Date(now + 3 * 86400000).toISOString());
   await setSetting('first_wishes_opens_at', new Date(now + 3 * 86400000 + 1000).toISOString());
   await setSetting('private_dispatch_at', new Date(now + 40000).toISOString());
+  await setSetting('christmas_dispatch_at', new Date(now + 39000).toISOString());
   await setSetting('grace_period_seconds', 4);
   await setSetting('world_session_seconds', 6);
   await setSetting('world_extension_seconds', 10);
@@ -99,14 +100,16 @@ async function main() {
   assert.equal(m2.status, 200);
   const badTeaser = await api('POST', '/api/personal-messages/save', { ref: A, body: { sessionId: sid, recipientName: 'Wanjiku', contactType: 'email', contact: 'w@example.com', teaserWhatsapp: '12', message: 'x' } });
   assert.equal(badTeaser.status, 400); assert.equal(badTeaser.body.error?.code ?? badTeaser.body.code, 'teaser_whatsapp');
-  const m3 = await api('POST', '/api/personal-messages/save', { ref: A, body: { sessionId: sid, recipientName: 'Wanjiku', contactType: 'email', contact: 'w@example.com', teaserWhatsapp: '0712 345 678', message: 'See you next year!', senderName: 'Baba' } });
+  const m3 = await api('POST', '/api/personal-messages/save', { ref: A, body: { sessionId: sid, recipientName: 'Wanjiku', contactType: 'email', contact: 'w@example.com', teaserWhatsapp: '0712 345 678', occasion: 'christmas', message: 'Merry Christmas!', senderName: 'Baba' } });
   assert.equal(m3.status, 200);
   assert.ok(m3.body.whatsappUrl.startsWith('https://wa.me/254712345678?text='));
-  assert.ok(decodeURIComponent(m3.body.whatsappUrl).includes('/open/') && decodeURIComponent(m3.body.whatsappUrl).includes('sealed wish'));
+  assert.ok(decodeURIComponent(m3.body.whatsappUrl).includes('/open/') && decodeURIComponent(m3.body.whatsappUrl).includes('sealed Christmas wish'));
+  assert.equal(m3.body.occasion, 'christmas');
+  assert.ok(Date.parse(m3.body.scheduledDispatchAt) < Date.parse(m1.body.scheduledDispatchAt));
   const mine = await api('GET', '/api/personal-messages', { ref: A });
   assert.equal(mine.body.items.find((i) => i.id === m3.body.messageId).whatsappUrl, m3.body.whatsappUrl);
   assert.equal(mine.body.items.find((i) => i.id === m1.body.messageId).whatsappUrl, null);
-  ok('email message with optional WhatsApp teaser gives a wa.me teaser link');
+  ok('Christmas message opens earlier, with a WhatsApp teaser naming Christmas');
   assert.notEqual(m1.body.messageId, m2.body.messageId);
   const after = await api('GET', `/api/sessions/${sid}`, { ref: A });
   assert.equal(after.body.expiresAt, exp1);

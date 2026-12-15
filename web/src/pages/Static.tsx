@@ -39,7 +39,7 @@ export function HowItWorks() {
           <li>Open the golden envelope and add the recipient’s name and email. Add their WhatsApp number too if you want to send them a sealed teaser.</li>
           <li>Write up to 100 words and press Send. The envelope only seals once your message is safely saved.</li>
           <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 20.</li>
-          <li>At midnight on 1 January 2027 (Nairobi time), every envelope is sent with a private link to open it.</li>
+          <li>Choose when each envelope opens: midnight on 25 December 2026 (Christmas) or midnight on 1 January 2027 (New Year), Nairobi time. At that moment we email a private link to open it.</li>
         </ol>
       </Page>
       <section className="section" style={{ paddingTop: 0 }}><div className="container"><Story /></div></section>
@@ -71,7 +71,7 @@ export function Terms() {
       <h2>Your content</h2>
       <p>You are responsible for what you write. Do not write anything unlawful, threatening, hateful or harassing, or anything that shares another person’s private information. Public messages are reviewed and may be rejected or removed. Private messages are delivered to the contact you provide; make sure it is correct.</p>
       <h2>Delivery</h2>
-      <p>Private messages are scheduled for 00:00 on 1 January 2027, Africa/Nairobi time. Email providers may delay delivery, and we cannot guarantee delivery to every address. If you add a WhatsApp number, you can send a teaser link yourself, which stays sealed until that time.</p>
+      <p>Private messages are scheduled for 00:00 on 25 December 2026 or 00:00 on 1 January 2027, Africa/Nairobi time, as the sender chooses. Email providers may delay delivery, and we cannot guarantee delivery to every address. If you add a WhatsApp number, you can send a teaser link yourself, which stays sealed until that time.</p>
       <h2>Contact</h2>
       <p>Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </Page>

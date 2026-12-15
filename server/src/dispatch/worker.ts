@@ -13,17 +13,20 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 }
 
-function buildEmail(recipientName: string, senderName: string | null, link: string) {
+function buildEmail(recipientName: string, senderName: string | null, link: string, occasion: string = 'newyear') {
   const from = senderName ? escapeHtml(senderName) : 'Someone';
-  const subject = senderName ? `${senderName} left you a Last Wish` : 'Someone left you a Last Wish';
-  const text = `${recipientName},\n\n${senderName ?? 'Someone'} wrote you a private message before the year ended. It was sealed until now.\n\nOpen your golden envelope: ${link}\n\nThe Last Wish`;
+  const xmas = occasion === 'christmas';
+  const what = xmas ? 'a Christmas wish' : 'a Last Wish';
+  const line = xmas ? 'wrote you a private Christmas wish. It was sealed until Christmas.' : 'wrote you a private message before the year ended. It was sealed until now.';
+  const subject = senderName ? `${senderName} left you ${what}` : `Someone left you ${what}`;
+  const text = `${recipientName},\n\n${senderName ?? 'Someone'} ${line}\n\nOpen your golden envelope: ${link}\n\nThe Last Wish`;
   const html = `<!doctype html><html><body style="margin:0;background:#070b16;font-family:Georgia,serif;color:#f3ead7">
   <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:48px 16px">
   <table width="520" cellpadding="0" cellspacing="0" style="max-width:520px">
   <tr><td style="color:#c9a24b;letter-spacing:4px;font-size:12px;text-align:center">THE LAST WISH</td></tr>
   <tr><td style="padding:32px 0 8px;font-size:24px;text-align:center">${escapeHtml(recipientName)},</td></tr>
   <tr><td style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;text-align:center;color:#d8d0bf">
-  ${from} wrote you a private message before the year ended. It was sealed until now.</td></tr>
+  ${from} ${line}</td></tr>
   <tr><td align="center" style="padding:32px 0"><a href="${link}" style="background:#c9a24b;color:#070b16;text-decoration:none;padding:14px 28px;border-radius:999px;font-family:Arial,sans-serif;font-weight:bold;letter-spacing:1px">OPEN YOUR GOLDEN ENVELOPE</a></td></tr>
   <tr><td style="font-family:Arial,sans-serif;font-size:12px;color:#8a8473;text-align:center">This link is private to you. Please do not share it.</td></tr>
   </table></td></tr></table></body></html>`;
@@ -38,7 +41,7 @@ function buildEmail(recipientName: string, senderName: string | null, link: stri
 export async function runDispatchBatch(): Promise<number> {
   const s = await getSettings(pool, true);
   if (s.dispatch_paused) return 0;
-  if (Date.now() < Date.parse(s.private_dispatch_at)) return 0; // never early
+  if (Date.now() < Math.min(Date.parse(s.private_dispatch_at), Date.parse(s.christmas_dispatch_at))) return 0; // never early; each job also waits for its own time
 
   await pool.query(
     `UPDATE dispatch_jobs SET status='requires_attention', last_error='worker stopped mid-send; check provider before retrying', updated_at=now()
@@ -77,10 +80,10 @@ export async function runDispatchBatch(): Promise<number> {
       }
       let result;
       if (job.channel === 'email') {
-        const e = buildEmail(name, sender, link);
+        const e = buildEmail(name, sender, link, m.occasion);
         result = await sendEmail(contact, e.subject, e.html, e.text, `lw-${job.id}`);
       } else {
-        result = await sendSms(contact, `${name}, ${sender ?? 'someone'} left you a private New Year message on The Last Wish. Open it: ${link}`);
+        result = await sendSms(contact, `${name}, ${sender ?? 'someone'} left you a private ${m.occasion === 'christmas' ? 'Christmas' : 'New Year'} message on The Last Wish. Open it: ${link}`);
       }
       await pool.query(
         `UPDATE dispatch_jobs SET status='sent_to_provider', provider=$2, provider_reference=$3, last_error=NULL, locked_at=NULL, updated_at=now() WHERE id=$1`,

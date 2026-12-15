@@ -65,7 +65,7 @@ export function Home() {
                 <li>Address a message to someone: their name and email, plus WhatsApp if you like.</li>
                 <li>Write inside a golden envelope.</li>
                 <li>Save as many messages as you like during your 5 minutes.</li>
-                <li>Every envelope is sent at midnight on 1 January 2027.</li>
+                <li>Choose when it opens: midnight on Christmas or on New Year.</li>
               </ol>
             </div>
           </div>

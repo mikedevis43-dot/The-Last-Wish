@@ -14,12 +14,16 @@ interface Props {
 const DRAFT_KEY = (sid: string) => `lw.draft.personal.${sid}`;
 
 export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
-  const { settings } = useServer();
+  const { settings, offsetMs } = useServer();
+  const christmasAt = Date.parse(settings?.christmasDispatchAt ?? '2026-12-25T00:00:00+03:00');
+  const christmasOpen = Date.now() + offsetMs < christmasAt;
   const limit = settings?.wordLimit ?? 100;
   const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<Phase>('closed');
   const [recipientName, setRecipientName] = useState('');
   const [teaser, setTeaser] = useState('');
+  const [occasion, setOccasion] = useState<'christmas' | 'newyear'>('newyear');
+  const when = occasion === 'christmas' && christmasOpen ? 'christmas' : 'newyear';
   const [contact, setContact] = useState('');
   const [message, setMessage] = useState('');
   const [senderName, setSenderName] = useState('');
@@ -65,7 +69,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
     setPhase('saving');
     try {
       const r = await api<any>('POST', '/api/personal-messages/save', {
-        sessionId, recipientName, contactType: 'email', contact, teaserWhatsapp: teaser.trim() || undefined, message, senderName: senderName || undefined, clientRequestId: requestId.current,
+        sessionId, recipientName, contactType: 'email', contact, teaserWhatsapp: teaser.trim() || undefined, occasion: when, message, senderName: senderName || undefined, clientRequestId: requestId.current,
       });
       // Only now, after the backend has confirmed the save, do we seal the envelope.
       localStorage.removeItem(DRAFT_KEY(sessionId));
@@ -122,6 +126,15 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
               onChange={(e) => setTeaser(e.target.value)} autoComplete="off" aria-describedby="rteaser-help" />
             <span id="rteaser-help" className="small" style={{ color: '#6b5a3a' }}>Add it to send them a teaser on WhatsApp now: a sealed envelope with a countdown to midnight.</span>
           </div>
+          {christmasOpen && (
+            <div className="field">
+              <span id="occ-label" style={{ display: 'block', fontSize: '0.82rem', color: '#6b5a3a', marginBottom: '0.35rem' }}>When should it open?</span>
+              <div className="segmented" role="group" aria-labelledby="occ-label">
+                <button type="button" aria-pressed={when === 'christmas'} onClick={() => setOccasion('christmas')}>Christmas · 25 Dec</button>
+                <button type="button" aria-pressed={when === 'newyear'} onClick={() => setOccasion('newyear')}>New Year · 1 Jan</button>
+              </div>
+            </div>
+          )}
           <div className="field">
             <label htmlFor="msg">Your message</label>
             <textarea id="msg" value={message} onChange={(e) => setMessage(e.target.value)} aria-describedby="wc" required />
@@ -136,7 +149,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
             {phase === 'saving' ? 'Sealing…' : 'Send'}
           </button>
           <p className="small" style={{ color: '#6b5a3a', marginTop: '0.8rem' }}>
-            Private. We email it at midnight on 1 January 2027 (Nairobi time). Delivery times depend on email networks.
+            Private. We email it at midnight on {when === 'christmas' ? '25 December 2026' : '1 January 2027'} (Nairobi time). Delivery times depend on email networks.
           </p>
         </form>
       )}
