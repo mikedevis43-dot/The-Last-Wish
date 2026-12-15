@@ -4,7 +4,7 @@ import { usePrefersReducedMotion } from '../lib/server';
 const SCENES = [
   { art: '✦', title: 'Before one year becomes another', text: 'There are things we want to say. The Last Wish gives those words a place, in two ways.' },
   { art: 'queue', title: 'The World Queue', text: 'Join a shared queue of 30 voices. Wait for your number. When you are called, step into the writing room and speak to the world.' },
-  { art: '60s', title: 'Your moment to speak', text: 'You have 60 seconds and 100 words. Need longer? Extend by 2 minutes for KES 20.' },
+  { art: '60s', title: 'Your moment to speak', text: 'You have 60 seconds and 100 words. Need longer? Extend by 2 minutes for KES 10.' },
   { art: '✉', title: 'Personal Messages', text: 'Some words are meant for someone specific. Enter your own private room and write inside a golden envelope.' },
   { art: '🔒', title: 'Sealed until midnight', text: 'Write to as many people as you like in 5 minutes. Every envelope is sealed and sent at midnight, Nairobi time: on New Year, or on Christmas if you choose a Christmas wish (20 to 26 December).' },
 ];

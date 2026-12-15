@@ -24,8 +24,8 @@ export const DEFAULT_SETTINGS = {
   // Prices in KES minor units (cents). Changes must be approved by the owner (blueprint s.23 #33).
   price_world_entry: 2000,
   price_personal_entry: 2000,
-  price_world_extension: 2000,
-  price_personal_extension: 2000,
+  price_world_extension: 1000, // KES 10, owner decision 15 Dec
+  price_personal_extension: 1000,
   price_switch: 1000,
   price_world_return: 1000,
   extension_checkout_hold_seconds: 300,

@@ -122,7 +122,7 @@ async function main() {
   ok('private content encrypted at rest');
 
   const ext = await pay(A, 'personal_extension', { sessionId: sid });
-  assert.equal(ext.status, 'completed');
+  assert.equal(ext.status, 'completed'); assert.equal(ext.amountMinor, 1000);
   const afterExt = await api('GET', `/api/sessions/${sid}`, { ref: A });
   const added = (Date.parse(afterExt.body.expiresAt) - Date.parse(exp1)) / 1000;
   assert.ok(added >= 179 && added <= 181, `added ${added}`);

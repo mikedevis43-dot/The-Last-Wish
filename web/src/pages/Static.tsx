@@ -32,7 +32,7 @@ export function HowItWorks() {
           <li>Segments run at the same time. Inside each segment, one person writes at a time.</li>
           <li>Watch your position and estimated wait. We can notify you when you are almost up.</li>
           <li>When you are called you have a short grace period to enter your writing room.</li>
-          <li>Write for 60 seconds, up to 100 words. Add 2 minutes for KES 20 whenever you need.</li>
+          <li>Write for 60 seconds, up to 100 words. Add 2 minutes for KES 10 whenever you need.</li>
           <li>Choose whether your message may be published. Published messages are reviewed first.</li>
         </ol>
         <h2>Personal Messages</h2>
@@ -41,7 +41,7 @@ export function HowItWorks() {
           <li>Pay KES 20 and enter your own private room. There is no queue.</li>
           <li>Open the golden envelope and add the recipient’s name and email. Add their WhatsApp number too if you want to send them a sealed teaser.</li>
           <li>Write up to 100 words and press Send. The envelope only seals once your message is safely saved.</li>
-          <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 20.</li>
+          <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 10.</li>
           <li>{xmas.visible ? 'Choose when each envelope opens: Christmas (until 26 December) or midnight on 1 January 2027 (New Year), Nairobi time. At that moment we email a private link to open it.' : 'At midnight on 1 January 2027 (Nairobi time), every envelope is sent with a private link to open it.'}</li>
         </ol>
       </Page>
