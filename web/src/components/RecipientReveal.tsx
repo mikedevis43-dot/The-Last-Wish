@@ -10,7 +10,7 @@ const DOOR_MS = 8500;
 const ENVELOPE_MS = 11500;
 
 // A fixed, evenly scattered starfield (same on every visit).
-const STARS = Array.from({ length: 140 }, (_, i) => {
+const STARS = Array.from({ length: 220 }, (_, i) => {
   const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
   const size = r(3) < 0.1 ? 3 : r(3) < 0.4 ? 2 : 1.2;
   return { left: `${r(1) * 100}%`, top: `${r(2) * 64}%`, width: `${size}px`, height: `${size}px`,
@@ -18,7 +18,7 @@ const STARS = Array.from({ length: 140 }, (_, i) => {
 });
 
 /**
- * The recipient's reveal: a bright starry night sky with a door standing alone under the moon. Tapping it swings the door
+ * The recipient's reveal: a dark starry night sky with a door standing alone. Tapping it swings the door
  * slowly open, golden light floods out, and the golden envelope then opens over five seconds.
  */
 export function RecipientReveal({ recipientName, reduced, onOpened, onDone }: {
@@ -59,7 +59,6 @@ export function RecipientReveal({ recipientName, reduced, onOpened, onDone }: {
       <div className="rv-scene" aria-hidden={stage !== 'room'}>
         <span className="rv-sky" /><span className="rv-milky" />
         <span className="rv-stars">{STARS.map((st, i) => <i key={i} style={st} />)}</span>
-        <span className="rv-moon" />
         <span className="rv-ground" /><span className="rv-shadow" /><span className="rv-spill" />
         <span className="rv-glow" />
         <span className="rv-doorway">

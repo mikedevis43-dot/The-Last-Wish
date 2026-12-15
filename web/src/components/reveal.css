@@ -8,16 +8,13 @@
 .rv-scene { position: absolute; left: 50%; top: 50%; width: max(100vw, 160vh); height: max(62.5vw, 100vh);
   transform: translate(-50%, -50%); transform-origin: 50% 53%; }
 .rv-scene > span { position: absolute; inset: 0; }
-.rv-sky { background: linear-gradient(to bottom, #07112b 0%, #102457 30%, #1f3d82 55%, #3b5aa3 66%, #6a76b8 70%); }
-.rv-milky { background: linear-gradient(115deg, transparent 30%, rgba(190,205,255,0.10) 42%, rgba(230,220,255,0.16) 48%, rgba(190,205,255,0.08) 55%, transparent 66%);
+.rv-sky { background: linear-gradient(to bottom, #010207 0%, #03060f 35%, #060a19 58%, #0b1226 67%, #121a33 70%); }
+.rv-milky { background: linear-gradient(115deg, transparent 30%, rgba(190,205,255,0.025) 42%, rgba(230,220,255,0.045) 48%, rgba(190,205,255,0.02) 55%, transparent 66%);
   filter: blur(6px); -webkit-mask: linear-gradient(to bottom, #000 0%, #000 55%, transparent 68%); mask: linear-gradient(to bottom, #000 0%, #000 55%, transparent 68%); }
 .rv-stars i { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(220,230,255,0.9); animation-name: twinkle; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
 @keyframes twinkle { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(0.6); filter: brightness(0.5); } }
-.rv-moon { left: 56.5% !important; top: 9% !important; right: auto !important; bottom: auto !important; width: 6%; aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 38% 36%, #fffef6, #f2eedb 55%, #d9d3b9 100%);
-  box-shadow: 0 0 40px 10px rgba(235,240,255,0.45), 0 0 140px 50px rgba(160,185,255,0.25); }
 .rv-ground { clip-path: polygon(0 71%, 18% 69.5%, 38% 70.3%, 50% 69.8%, 64% 70.4%, 82% 69.2%, 100% 70.6%, 100% 100%, 0 100%);
-  background: linear-gradient(to bottom, #1a2546 69%, #0f1830 80%, #070c1b 100%); }
+  background: linear-gradient(to bottom, #05070e 69%, #030409 80%, #010103 100%); }
 .rv-shadow { left: 44% !important; right: auto !important; width: 12%; top: 69.4% !important; bottom: auto !important; height: 2%;
   background: radial-gradient(ellipse at 50% 30%, rgba(0,0,0,0.55), transparent 70%); }
 .rv-spill { clip-path: polygon(45.6% 70%, 54.4% 70%, 72% 100%, 28% 100%);
@@ -63,7 +60,7 @@
 .rv-flash { z-index: 2; }
 @keyframes flashOut { to { opacity: 0; } }
 .rv-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
-  background: rgba(4,10,30,0.35); z-index: 1; animation: rvIn 2s ease both; }
+  background: rgba(0,0,0,0.25); z-index: 1; animation: rvIn 2s ease both; }
 .rv-rays { position: absolute; left: 50%; top: 50%; width: 180vmax; height: 180vmax; margin: -90vmax 0 0 -90vmax; opacity: 0.35;
   background: repeating-conic-gradient(from 0deg, rgba(255,215,130,0.22) 0deg 4deg, transparent 4deg 18deg);
   -webkit-mask: radial-gradient(circle, #000 0%, transparent 55%); mask: radial-gradient(circle, #000 0%, transparent 55%);
