@@ -1,4 +1,11 @@
 User-agent: *
+Allow: /
 Disallow: /open/
 Disallow: /admin
 Disallow: /api/
+Disallow: /room/
+Disallow: /queue/
+Disallow: /payment/
+Disallow: /my
+
+Sitemap: https://last-wish.onrender.com/sitemap.xml

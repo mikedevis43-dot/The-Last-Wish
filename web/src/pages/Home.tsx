@@ -13,6 +13,7 @@ export function Home() {
   const { settings } = useServer();
   const xmas = useChristmas();
   const faq = useFaqItems();
+  useEffect(() => { if (xmas.loaded && !xmas.visible) document.title = 'The Last Wish · New Year wishes'; }, [xmas.loaded, xmas.visible]);
   const [wishes, setWishes] = useState<Wish[]>([]);
   useEffect(() => {
     let stop = false;
