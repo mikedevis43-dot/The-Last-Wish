@@ -10,7 +10,10 @@ import { config } from './config.js';
 export function whatsappShareUrl(phone: string, recipientName: string, senderName: string | null, openToken: string) {
   const link = `${config.appUrl}/open/${openToken}`;
   const from = senderName ? ` - ${senderName}` : '';
-  const text = `${recipientName}, I left you a private New Year message on The Last Wish. It unlocks at midnight on 1 January 2027 (Nairobi time). Open it then: ${link}${from}`;
+  const sealed = Date.now() < Date.parse('2027-01-01T00:00:00+03:00');
+  const text = sealed
+    ? `${recipientName}, a sealed wish is waiting for you, and it opens at midnight on 1 January 2027 (Nairobi time). Watch the countdown here: ${link}${from}`
+    : `${recipientName}, a wish is waiting for you. Open it here: ${link}${from}`;
   return `https://wa.me/${phone.replace(/^\+/, '')}?text=${encodeURIComponent(text)}`;
 }
 
@@ -27,6 +30,7 @@ interface SavePersonalInput {
   contact: string;
   message: string;
   senderName?: string;
+  teaserWhatsapp?: string;
   clientRequestId?: string;
 }
 
@@ -41,6 +45,11 @@ export async function savePersonalMessage(input: SavePersonalInput) {
   if (!['email', 'phone', 'whatsapp'].includes(input.contactType)) throw bad('contact_type', 'Choose email or WhatsApp.');
   const contact = normaliseContact(input.contactType === 'email' ? 'email' : 'phone', input.contact);
   if (!contact) throw bad('contact', input.contactType === 'email' ? 'That email address does not look right.' : 'Enter the phone number with country code, for example +254712345678.');
+  let teaser: string | null = null;
+  if (input.teaserWhatsapp && input.teaserWhatsapp.trim()) {
+    teaser = normaliseContact('phone', input.teaserWhatsapp);
+    if (!teaser) throw bad('teaser_whatsapp', 'Enter the WhatsApp number with country code, for example +254712345678, or leave it blank.');
+  }
   const message = cleanText(input.message);
   const words = countWords(message);
   if (words === 0) throw bad('message_empty', 'Write your message first.');
@@ -58,28 +67,35 @@ export async function savePersonalMessage(input: SavePersonalInput) {
     if (clientRequestId) {
       const dup = await one(c, 'SELECT id, scheduled_dispatch_at, saved_at FROM personal_messages WHERE session_id=$1 AND client_request_id=$2', [sess.id, clientRequestId]);
       if (dup) return { messageId: dup.id, status: 'saved', dispatchStatus: 'scheduled', scheduledDispatchAt: dup.scheduled_dispatch_at, savedAt: dup.saved_at, duplicate: true,
-        whatsappUrl: input.contactType === 'whatsapp' ? await shareUrlFor(c, dup.id) : null };
+        whatsappUrl: await shareUrlFor(c, dup.id) };
     }
 
     const dispatchAt = new Date(Math.max(Date.parse(s.private_dispatch_at), Date.now()));
     const openToken = randomToken(24);
     const m = await one(c,
       `INSERT INTO personal_messages(participant_id, session_id, recipient_name_enc, recipient_contact_type, recipient_contact_enc,
-         message_enc, sender_name_enc, word_count, status, dispatch_status, scheduled_dispatch_at, open_token_hash, open_token_enc, client_request_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'saved','scheduled',$9,$10,$11,$12) RETURNING id, scheduled_dispatch_at, saved_at`,
+         message_enc, sender_name_enc, word_count, status, dispatch_status, scheduled_dispatch_at, open_token_hash, open_token_enc, client_request_id, teaser_whatsapp_enc)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'saved','scheduled',$9,$10,$11,$12,$13) RETURNING id, scheduled_dispatch_at, saved_at`,
       [input.participantId, sess.id, encrypt(name), input.contactType, encrypt(contact), encrypt(message),
-        sender ? encrypt(sender) : null, words, dispatchAt, hashToken(openToken), encrypt(openToken), clientRequestId]);
+        sender ? encrypt(sender) : null, words, dispatchAt, hashToken(openToken), encrypt(openToken), clientRequestId, teaser ? encrypt(teaser) : null]);
     await c.query(
       `INSERT INTO dispatch_jobs(message_id, channel, scheduled_at, status, next_attempt_at, last_error)
        VALUES ($1,$2,$3,'scheduled',$3,NULL)`, [m.id, input.contactType === 'email' ? 'email' : input.contactType === 'whatsapp' ? 'whatsapp' : 'sms', dispatchAt]);
     return { messageId: m.id, status: 'saved', dispatchStatus: 'scheduled', scheduledDispatchAt: m.scheduled_dispatch_at, savedAt: m.saved_at, duplicate: false,
-      whatsappUrl: input.contactType === 'whatsapp' ? whatsappShareUrl(contact, name, sender || null, openToken) : null };
+      whatsappUrl: input.contactType === 'whatsapp' ? whatsappShareUrl(contact, name, sender || null, openToken)
+        : teaser ? whatsappShareUrl(teaser, name, sender || null, openToken) : null };
   });
 }
 
 async function shareUrlFor(c: any, id: string) {
-  const r = await one(c, 'SELECT recipient_contact_enc, recipient_name_enc, sender_name_enc, open_token_enc FROM personal_messages WHERE id=$1', [id]);
-  return whatsappShareUrl(decrypt(r.recipient_contact_enc), decrypt(r.recipient_name_enc), r.sender_name_enc ? decrypt(r.sender_name_enc) : null, decrypt(r.open_token_enc));
+  const r = await one(c, 'SELECT recipient_contact_type, recipient_contact_enc, teaser_whatsapp_enc, recipient_name_enc, sender_name_enc, open_token_enc FROM personal_messages WHERE id=$1', [id]);
+  return shareUrlFromRow(r);
+}
+
+function shareUrlFromRow(r: any): string | null {
+  const phone = r.recipient_contact_type === 'whatsapp' ? decrypt(r.recipient_contact_enc) : r.teaser_whatsapp_enc ? decrypt(r.teaser_whatsapp_enc) : null;
+  if (!phone) return null;
+  return whatsappShareUrl(phone, decrypt(r.recipient_name_enc), r.sender_name_enc ? decrypt(r.sender_name_enc) : null, decrypt(r.open_token_enc));
 }
 
 export async function personalMessageStatus(messageId: string, participantId: string) {
@@ -97,14 +113,12 @@ export async function personalMessageStatus(messageId: string, participantId: st
 
 export async function listMyPersonalMessages(participantId: string) {
   const rows = await many(pool,
-    `SELECT id, recipient_name_enc, recipient_contact_type, recipient_contact_enc, sender_name_enc, open_token_enc,
+    `SELECT id, recipient_name_enc, recipient_contact_type, recipient_contact_enc, teaser_whatsapp_enc, sender_name_enc, open_token_enc,
             dispatch_status, scheduled_dispatch_at, saved_at, sent_at, opened_at
      FROM personal_messages WHERE participant_id=$1 ORDER BY saved_at DESC LIMIT 100`, [participantId]);
   return rows.map((r) => ({
     id: r.id, recipientName: decrypt(r.recipient_name_enc), contactType: r.recipient_contact_type,
-    whatsappUrl: r.recipient_contact_type === 'whatsapp'
-      ? whatsappShareUrl(decrypt(r.recipient_contact_enc), decrypt(r.recipient_name_enc), r.sender_name_enc ? decrypt(r.sender_name_enc) : null, decrypt(r.open_token_enc))
-      : null,
+    whatsappUrl: shareUrlFromRow(r),
     dispatchStatus: r.dispatch_status, scheduledDispatchAt: r.scheduled_dispatch_at, savedAt: r.saved_at, sentAt: r.sent_at, opened: !!r.opened_at,
   }));
 }

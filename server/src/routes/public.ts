@@ -126,6 +126,7 @@ export async function publicRoutes(app: FastifyInstance) {
       contact: z.string().max(300),
       message: z.string().max(4000),
       senderName: z.string().max(120).optional(),
+      teaserWhatsapp: z.string().max(40).optional(),
       clientRequestId: z.string().max(64).optional(),
     }), req.body);
     return savePersonalMessage({ participantId: p.id, ...b });
