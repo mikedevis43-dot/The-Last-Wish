@@ -13,6 +13,7 @@ export async function sendEmail(to: string, subject: string, html: string, text:
     console.log(`[email:console] to=${to} subject=${subject}\n${text}`);
     return { providerReference: `console-${idempotencyKey}` };
   }
+  if (config.email.provider === 'mailjet') return sendMailjet(to, subject, html, text, idempotencyKey);
   if (config.email.provider === 'smtp') return sendSmtp(genericSmtp(), 'SMTP', to, subject, html, text, idempotencyKey);
   if (config.email.provider === 'brevo') return sendBrevo(to, subject, html, text, idempotencyKey);
   const res = await fetch('https://api.resend.com/emails', {
@@ -38,6 +39,31 @@ export function parseFrom(from: string): { name: string; email: string } {
   const m = from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
   if (m) return { name: m[1].replace(/^"|"$/g, '') || 'The Last Wish', email: m[2].trim() };
   return { name: 'The Last Wish', email: from.trim() };
+}
+
+/** Email via Mailjet's Send API v3.1 over HTTPS (works on hosts that block SMTP ports, like Render's free plan). */
+async function sendMailjet(to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
+  const from = parseFrom(config.email.from);
+  const auth = Buffer.from(`${config.email.mailjetKey}:${config.email.mailjetSecret}`).toString('base64');
+  const res = await fetch(`${process.env.MAILJET_BASE_URL ?? 'https://api.mailjet.com'}/v3.1/send`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Messages: [{
+      From: { Email: from.email, Name: from.name },
+      To: [{ Email: to }],
+      Subject: subject, TextPart: text, HTMLPart: html,
+      CustomID: idempotencyKey.slice(0, 64),
+    }] }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const body: any = await res.json().catch(() => ({}));
+  const m = body?.Messages?.[0];
+  if (res.ok && m?.Status === 'success') return { providerReference: String(m.To?.[0]?.MessageUUID ?? m.To?.[0]?.MessageID ?? '') || null };
+  const err = m?.Errors?.[0];
+  const msg = `Mailjet ${res.status}: ${err?.ErrorMessage ?? body?.ErrorMessage ?? 'error'}`;
+  if (res.status === 429) throw new RateLimitedError(msg);
+  if (res.status === 400 && err) throw new PermanentSendError(msg); // e.g. invalid recipient
+  throw new Error(msg);
 }
 
 /** Email via Brevo's transactional API (free plan, sender verified in Brevo). */
