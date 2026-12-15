@@ -7,7 +7,7 @@ import { formatNairobi, usePrefersReducedMotion, useServer } from '../lib/server
 import { WishCard, Wish } from '../components/WishCard';
 import { useChristmas } from '../lib/christmas';
 
-/** Pesapal returns the payer here (often inside our checkout iframe). We only report back; the backend decides. */
+/** The payment provider returns the payer here (often inside our checkout iframe). We only report back; the backend decides. */
 export function PaymentReturn() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -223,7 +223,7 @@ export function OpenMessage() {
   );
 }
 
-/** Local development only: simulates Pesapal's hosted page. */
+/** Local development only: simulates the provider's hosted page. */
 export function DevMockCheckout() {
   const [params] = useSearchParams();
   const tracking = params.get('tracking') ?? '';
@@ -236,7 +236,7 @@ export function DevMockCheckout() {
   };
   return (
     <section className="section"><div className="narrow card stack center">
-      <p className="eyebrow">Development checkout (not Pesapal)</p>
+      <p className="eyebrow">Development checkout (not a real payment)</p>
       <p>Simulate the payment result for {tracking}.</p>
       <div className="row" style={{ justifyContent: 'center' }}>
         <button className="btn" onClick={() => pay('completed')} disabled={!!done}>Pay successfully</button>

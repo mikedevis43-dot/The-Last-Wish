@@ -21,13 +21,13 @@ interface Props {
 
 const BILLING_KEY = 'lw.billing';
 /** Which checkout the server uses. Set at build time; the server's answer decides in the end. */
-const PROVIDER = (import.meta.env.VITE_PAYMENT_PROVIDER as string | undefined) ?? 'pesapal';
-const PROVIDER_NAME = PROVIDER === 'paystack' ? 'Paystack' : 'Pesapal';
+const PROVIDER = (import.meta.env.VITE_PAYMENT_PROVIDER as string | undefined) || 'paystack';
+const PROVIDER_NAME = PROVIDER === 'pesapal' ? 'Pesapal' : 'Paystack';
 const TERMINAL = ['completed', 'failed', 'cancelled', 'reversed', 'invalid', 'mismatch'];
 
 /**
- * Payment handoff. Pesapal's hosted checkout opens inside this dialog; meanwhile we poll our own backend,
- * which verifies the transaction with Pesapal. Nothing unlocks from the browser's side.
+ * Payment handoff. The provider's hosted checkout (Paystack by default) opens; meanwhile we poll our own backend,
+ * which verifies the transaction with the provider. Nothing unlocks from the browser's side.
  */
 export function Checkout({ purpose, title, amountMinor, explanation, sessionId, queueEntryId, onClose, onDone }: Props) {
   const saved = (() => { try { return JSON.parse(localStorage.getItem(BILLING_KEY) ?? '{}'); } catch { return {}; } })();
