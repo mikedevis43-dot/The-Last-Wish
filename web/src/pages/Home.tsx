@@ -31,11 +31,15 @@ export function Home() {
           <h1>THE LAST WISH</h1>
           <p className="headline">Some words deserve a moment of their own.</p>
           <p className="lede">Before one year becomes another, there are things we want to say. A wish. A confession. A thank you. A final thought. Give your words a place in the moment the world begins again.</p>
+          <p className="lede" style={{ marginTop: '-0.4rem' }}><strong style={{ color: 'var(--gold-2)', fontWeight: 500 }}>New: Christmas wishes.</strong> Send someone a private wish that opens at midnight on Christmas, or one that opens as 2027 begins.</p>
           <div className="row">
             <Link className="btn" to="/begin">Enter the experience</Link>
             <a className="btn ghost" href="#how">Explore how it works</a>
           </div>
-          <Countdown />
+          <div className="countdowns">
+            <Countdown compact target={settings?.christmasDispatchAt ?? '2026-12-25T00:00:00+03:00'} label="Until Christmas · midnight, 25 December · Nairobi time" />
+            <Countdown compact label="Until New Year · midnight, 1 January 2027 · Nairobi time" doneText="A new year has begun. The next chapter is yours to write." />
+          </div>
         </div>
       </section>
 
@@ -84,9 +88,14 @@ export function Home() {
       </section>
 
       <section className="section" style={{ paddingTop: 0 }}>
-        <div className="container grid-2">
+        <div className="container grid-3">
           <div className="card">
-            <p className="eyebrow">30 – 31 December 2026</p>
+            <p className="eyebrow">25 December 2026</p>
+            <h3>Christmas Wishes</h3>
+            <p className="muted">Private wishes for the people you love, sealed in a golden envelope and opened at midnight on Christmas, Nairobi time. Choose Christmas when you write.</p>
+          </div>
+          <div className="card">
+            <p className="eyebrow">20 – 31 December 2026</p>
             <h3>Last Wishes</h3>
             <p className="muted">Final reflections on 2026. Messages to the world, gratitude, regrets and confessions, gathered until {settings ? formatNairobi(settings.lastWishesClosesAt, { dateStyle: 'long', timeStyle: 'medium' }) : '23:59:59 on 31 December'}.</p>
           </div>

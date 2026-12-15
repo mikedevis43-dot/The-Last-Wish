@@ -232,3 +232,7 @@ details p { margin-top: 0.75rem; color: #d7cfbe; }
 }
 .nav a.btn { color: var(--night); }
 .nav a.btn:hover { color: var(--night); }
+
+.countdowns { display: grid; gap: 1.6rem; margin-top: 2rem; }
+.countdown-compact .countdown { margin-top: 0; }
+.countdown-compact .countdown .num { font-size: clamp(1.5rem, 5vw, 2.2rem); }

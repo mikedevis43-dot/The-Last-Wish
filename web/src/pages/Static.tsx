@@ -22,6 +22,7 @@ export function HowItWorks() {
     <>
       <Page eyebrow="How it works" title="One world. One queue. One moment.">
         <p>The Last Wish has two experiences. Choose the one that fits what you want to say. You can switch later for KES 10.</p>
+        <p>This season you can also send Christmas wishes: private messages that open at midnight on 25 December 2026. Every private message lets you choose Christmas or New Year.</p>
         <h2>The World Queue</h2>
         <p>For messages to the world, to humanity, or to someone who may never read them.</p>
         <ol>
