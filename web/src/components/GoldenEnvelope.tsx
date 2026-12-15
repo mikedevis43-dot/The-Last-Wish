@@ -8,7 +8,7 @@ type Phase = 'closed' | 'opening' | 'open' | 'saving' | 'sealing' | 'sealed';
 interface Props {
   sessionId: string;
   disabled: boolean; // session not live
-  onSaved: (m: { messageId: string; recipientName: string; scheduledDispatchAt: string }) => void;
+  onSaved: (m: { messageId: string; recipientName: string; scheduledDispatchAt: string; whatsappUrl?: string | null }) => void;
 }
 
 const DRAFT_KEY = (sid: string) => `lw.draft.personal.${sid}`;
@@ -19,12 +19,12 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
   const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<Phase>('closed');
   const [recipientName, setRecipientName] = useState('');
-  const [contactType, setContactType] = useState<'email' | 'phone'>('email');
+  const [contactType, setContactType] = useState<'email' | 'whatsapp'>('email');
   const [contact, setContact] = useState('');
   const [message, setMessage] = useState('');
   const [senderName, setSenderName] = useState('');
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState<{ when: string } | null>(null);
+  const [saved, setSaved] = useState<{ when: string; whatsappUrl?: string | null } | null>(null);
   const requestId = useRef(newRequestId());
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -34,7 +34,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
     if (d) {
       try {
         const j = JSON.parse(d);
-        setRecipientName(j.recipientName ?? ''); setContactType(j.contactType ?? 'email'); setContact(j.contact ?? '');
+        setRecipientName(j.recipientName ?? ''); setContactType(j.contactType === 'whatsapp' ? 'whatsapp' : 'email'); setContact(j.contact ?? '');
         setMessage(j.message ?? ''); setSenderName(j.senderName ?? '');
         if (j.recipientName || j.message) setPhase('open');
       } catch { /* ignore */ }
@@ -59,7 +59,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
     e.preventDefault();
     setError('');
     if (!recipientName.trim()) return setError('Enter the recipient’s name.');
-    if (!contact.trim()) return setError(contactType === 'email' ? 'Enter their email address.' : 'Enter their phone number.');
+    if (!contact.trim()) return setError(contactType === 'email' ? 'Enter their email address.' : 'Enter their WhatsApp number.');
     if (words === 0) return setError('Write your message first.');
     if (words > limit) return setError(`Your message is ${words} words. The limit is ${limit}.`);
     setPhase('saving');
@@ -69,10 +69,10 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
       });
       // Only now, after the backend has confirmed the save, do we seal the envelope.
       localStorage.removeItem(DRAFT_KEY(sessionId));
-      setSaved({ when: r.scheduledDispatchAt });
+      setSaved({ when: r.scheduledDispatchAt, whatsappUrl: r.whatsappUrl });
       setPhase(reduced ? 'sealed' : 'sealing');
       if (!reduced) setTimeout(() => setPhase('sealed'), 2400);
-      onSaved({ messageId: r.messageId, recipientName, scheduledDispatchAt: r.scheduledDispatchAt });
+      onSaved({ messageId: r.messageId, recipientName, scheduledDispatchAt: r.scheduledDispatchAt, whatsappUrl: r.whatsappUrl });
     } catch (err) {
       setPhase('open');
       setError(err instanceof ApiError ? err.message : 'Your message was not saved. Please try again.');
@@ -115,11 +115,11 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
             <span id="ctype-label" style={{ display: 'block', fontSize: '0.82rem', color: '#6b5a3a', marginBottom: '0.35rem' }}>Deliver by</span>
             <div className="segmented" role="group" aria-labelledby="ctype-label">
               <button type="button" aria-pressed={contactType === 'email'} onClick={() => setContactType('email')}>Email</button>
-              <button type="button" aria-pressed={contactType === 'phone'} onClick={() => setContactType('phone')}>Phone (SMS)</button>
+              <button type="button" aria-pressed={contactType === 'whatsapp'} onClick={() => setContactType('whatsapp')}>WhatsApp</button>
             </div>
           </div>
           <div className="field">
-            <label htmlFor="rcontact">{contactType === 'email' ? 'Their email address' : 'Their phone number'}</label>
+            <label htmlFor="rcontact">{contactType === 'email' ? 'Their email address' : 'Their WhatsApp number'}</label>
             <input id="rcontact" type={contactType === 'email' ? 'email' : 'tel'} inputMode={contactType === 'email' ? 'email' : 'tel'}
               placeholder={contactType === 'email' ? 'name@example.com' : '+254 7XX XXX XXX'} value={contact} maxLength={254}
               onChange={(e) => setContact(e.target.value)} autoComplete="off" required />
@@ -138,7 +138,9 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
             {phase === 'saving' ? 'Sealing…' : 'Send'}
           </button>
           <p className="small" style={{ color: '#6b5a3a', marginTop: '0.8rem' }}>
-            Private. It will be scheduled for delivery at midnight on 1 January 2027 (Nairobi time). Delivery times depend on email and SMS networks.
+            {contactType === 'email'
+              ? 'Private. We email it at midnight on 1 January 2027 (Nairobi time). Delivery times depend on email networks.'
+              : 'Private. After you save it, you send them the sealed link on WhatsApp yourself. It opens at midnight on 1 January 2027 (Nairobi time).'}
           </p>
         </form>
       )}
@@ -148,6 +150,12 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
           <p className="success" role="status">
             Sealed and saved for {recipientName}. Scheduled for {formatNairobi(saved.when)} (Nairobi time).
           </p>
+          {saved.whatsappUrl && (
+            <div className="stack center">
+              <a className="btn" href={saved.whatsappUrl} target="_blank" rel="noopener noreferrer">Send the link on WhatsApp</a>
+              <p className="small muted">WhatsApp opens with the sealed link ready to send to {recipientName}. It opens for them at midnight. You can also find this button later in My messages.</p>
+            </div>
+          )}
           {phase === 'sealed' && !disabled && (
             <button className="btn" type="button" onClick={writeAnother}>Write a new message</button>
           )}

@@ -15,7 +15,7 @@ export function PersonalRoom() {
   const [sess, setSess] = useState<Sess | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState<{ messageId: string; recipientName: string; scheduledDispatchAt: string }[]>([]);
+  const [saved, setSaved] = useState<{ messageId: string; recipientName: string; scheduledDispatchAt: string; whatsappUrl?: string | null }[]>([]);
   const [checkout, setCheckout] = useState<Purpose | null>(null);
 
   const load = useCallback(async () => {
@@ -24,7 +24,7 @@ export function PersonalRoom() {
   }, [sessionId]);
   useEffect(() => { load(); const id = setInterval(load, 10_000); return () => clearInterval(id); }, [load]);
   useEffect(() => {
-    api<any>('GET', '/api/personal-messages').then((r) => setSaved(r.items.filter((m: any) => true).map((m: any) => ({ messageId: m.id, recipientName: m.recipientName, scheduledDispatchAt: m.scheduledDispatchAt })))).catch(() => {});
+    api<any>('GET', '/api/personal-messages').then((r) => setSaved(r.items.filter((m: any) => true).map((m: any) => ({ messageId: m.id, recipientName: m.recipientName, scheduledDispatchAt: m.scheduledDispatchAt, whatsappUrl: m.whatsappUrl })))).catch(() => {});
   }, []);
 
   const remaining = useRemaining(sess?.expiresAt);
@@ -84,9 +84,9 @@ export function PersonalRoom() {
           <div className="card">
             <h3>Sealed envelopes</h3>
             <ul className="facts">
-              {saved.map((m) => <li key={m.messageId}><span>To {m.recipientName}</span><span>{formatNairobi(m.scheduledDispatchAt, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}
+              {saved.map((m) => <li key={m.messageId}><span>To {m.recipientName}</span><span>{m.whatsappUrl ? <a href={m.whatsappUrl} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a> : formatNairobi(m.scheduledDispatchAt, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}
             </ul>
-            <p className="small muted">Saved and scheduled. Delivery depends on email and SMS providers, so it may not arrive at exactly midnight.</p>
+            <p className="small muted">Saved and scheduled. Emails go out from midnight and may take a little while. WhatsApp links are sent by you and open at midnight.</p>
           </div>
         )}
         {error && <p className="alert" role="alert">{error}</p>}

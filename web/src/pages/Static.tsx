@@ -71,7 +71,7 @@ export function Terms() {
       <h2>Your content</h2>
       <p>You are responsible for what you write. Do not write anything unlawful, threatening, hateful or harassing, or anything that shares another person’s private information. Public messages are reviewed and may be rejected or removed. Private messages are delivered to the contact you provide; make sure it is correct.</p>
       <h2>Delivery</h2>
-      <p>Private messages are scheduled for 00:00 on 1 January 2027, Africa/Nairobi time. Email and SMS providers may delay delivery, and we cannot guarantee delivery to every address or number.</p>
+      <p>Private messages are scheduled for 00:00 on 1 January 2027, Africa/Nairobi time. Email providers may delay delivery, and we cannot guarantee delivery to every address. If you choose WhatsApp, you send the sealed link yourself, and it opens at that time.</p>
       <h2>Contact</h2>
       <p>Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </Page>
@@ -92,7 +92,7 @@ export function Privacy() {
       <h2>How we use it</h2>
       <p>To run your session and the queue, to deliver your private messages at the new year, to publish World Queue messages you agreed to share after review, and to keep financial records.</p>
       <h2>Who sees it</h2>
-      <p>Private messages are only shown to the person who holds the private link we send to the recipient. They are never published. Operators can see delivery status for support, but not message content in their dashboards. We share data with Pesapal (payments), our email provider and our SMS provider (delivery) only as needed.</p>
+      <p>Private messages are only shown to the person who holds the private link (sent by email, or shared by you on WhatsApp). They are never published. Operators can see delivery status for support, but not message content in their dashboards. We share data with our payment provider and our email provider (delivery) only as needed. WhatsApp links are sent by you from your own WhatsApp.</p>
       <h2>Retention</h2>
       <p>Private messages are kept until delivered and then for a limited period so recipients can reopen them. Approved public messages stay in the archive. Payment records are kept as required by law.</p>
       <h2>Contact</h2>

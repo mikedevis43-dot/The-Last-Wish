@@ -122,7 +122,7 @@ export async function publicRoutes(app: FastifyInstance) {
     const b = parse(z.object({
       sessionId: uuid,
       recipientName: z.string().max(200),
-      contactType: z.enum(['email', 'phone']),
+      contactType: z.enum(['email', 'phone', 'whatsapp']),
       contact: z.string().max(300),
       message: z.string().max(4000),
       senderName: z.string().max(120).optional(),

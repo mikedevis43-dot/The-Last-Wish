@@ -68,6 +68,13 @@ export async function runDispatchBatch(): Promise<number> {
       const name = decrypt(m.recipient_name_enc);
       const sender = m.sender_name_enc ? decrypt(m.sender_name_enc) : null;
       const link = `${config.appUrl}/open/${decrypt(m.open_token_enc)}`;
+      if (job.channel === 'whatsapp') {
+        // The sender already shared the link on WhatsApp; reaching dispatch time is what unlocks it.
+        await pool.query(`UPDATE dispatch_jobs SET status='sent_to_provider', provider='whatsapp', provider_reference='shared-by-sender', last_error=NULL, locked_at=NULL, updated_at=now() WHERE id=$1`, [job.id]);
+        await pool.query("UPDATE personal_messages SET dispatch_status='sent_to_provider', sent_at=now(), updated_at=now() WHERE id=$1", [m.id]);
+        await pool.query('INSERT INTO dispatch_attempts(job_id, attempt, outcome, provider_reference) VALUES ($1,$2,$3,$4)', [job.id, job.attempts, 'sent', 'shared-by-sender']);
+        continue;
+      }
       let result;
       if (job.channel === 'email') {
         const e = buildEmail(name, sender, link);

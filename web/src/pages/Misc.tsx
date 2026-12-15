@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import '../components/envelope.css';
 import { api, ApiError } from '../lib/api';
-import { formatNairobi, usePrefersReducedMotion } from '../lib/server';
+import { formatNairobi, usePrefersReducedMotion, useServer } from '../lib/server';
 import { WishCard, Wish } from '../components/WishCard';
 
 /** Pesapal returns the payer here (often inside our checkout iframe). We only report back; the backend decides. */
@@ -119,11 +119,12 @@ export function MyMessages() {
               {items.map((m) => (
                 <li key={m.id}>
                   <span>To {m.recipientName} <span className="muted small">({m.contactType})</span></span>
-                  <span>{label[m.dispatchStatus] ?? m.dispatchStatus}{m.opened ? ' · Opened' : ''}<br /><span className="small muted">{formatNairobi(m.sentAt ?? m.scheduledDispatchAt)}</span></span>
+                  <span>{m.whatsappUrl && m.dispatchStatus === 'scheduled' ? 'Opens at midnight' : m.contactType === 'whatsapp' && m.dispatchStatus === 'sent_to_provider' ? 'Unlocked' : (label[m.dispatchStatus] ?? m.dispatchStatus)}{m.opened ? ' · Opened' : ''}<br /><span className="small muted">{formatNairobi(m.sentAt ?? m.scheduledDispatchAt)}</span>
+                    {m.whatsappUrl && <><br /><a href={m.whatsappUrl} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a></>}</span>
                 </li>
               ))}
             </ul>
-            <p className="small muted">“Sent to provider” means our email or SMS provider accepted it. Final delivery depends on their networks.</p>
+            <p className="small muted">“Sent to provider” means our email provider accepted it. Final delivery depends on email networks. For WhatsApp, you send the link yourself and it opens at midnight.</p>
           </div>
         )}
       </div>
@@ -136,15 +137,42 @@ export function OpenMessage() {
   const { token = '' } = useParams();
   const reduced = usePrefersReducedMotion();
   const [data, setData] = useState<{ recipientName: string; message: string; senderName: string | null; writtenAt: string } | null>(null);
+  const [sealed, setSealed] = useState<{ recipientName: string; opensAt: string } | null>(null);
+  const { offsetMs } = useServer();
+  const [left, setLeft] = useState(0);
   const [error, setError] = useState('');
   const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>('closed');
 
+  const load = () => api<any>('GET', `/api/recipient-messages/${encodeURIComponent(token)}`, undefined, { participant: false })
+    .then((r) => { if (r.sealed) { setSealed(r); setData(null); } else { setSealed(null); setData(r); } })
+    .catch((e) => setError(e instanceof ApiError ? e.message : 'This message could not be opened.'));
+
   useEffect(() => {
     const meta = document.createElement('meta'); meta.name = 'robots'; meta.content = 'noindex,nofollow'; document.head.appendChild(meta);
-    api<any>('GET', `/api/recipient-messages/${encodeURIComponent(token)}`, undefined, { participant: false })
-      .then(setData).catch((e) => setError(e instanceof ApiError ? e.message : 'This message could not be opened.'));
+    load();
     return () => { meta.remove(); };
   }, [token]);
+
+  // Countdown while sealed. The server decides when it opens; at zero we simply ask it again.
+  useEffect(() => {
+    if (!sealed) return;
+    const target = Date.parse(sealed.opensAt);
+    let retried = false;
+    const tick = () => {
+      const ms = target - (Date.now() + offsetMs);
+      setLeft(Math.max(0, ms));
+      if (ms <= 0 && !retried) { retried = true; setTimeout(load, 3000); }
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    const again = setInterval(() => { if (Date.now() + offsetMs >= target) load(); }, 15000);
+    return () => { clearInterval(t); clearInterval(again); };
+  }, [sealed?.opensAt, offsetMs]);
+
+  const parts = (() => {
+    const s = Math.floor(left / 1000);
+    return [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60];
+  })();
 
   const open = async () => {
     setPhase(reduced ? 'open' : 'opening');
@@ -157,6 +185,24 @@ export function OpenMessage() {
       <div className="narrow center stack">
         <p className="eyebrow">The Last Wish</p>
         {error && <p className="alert" role="alert">{error}</p>}
+        {sealed && (
+          <>
+            <h1 style={{ fontSize: 'clamp(2rem, 6vw, 3rem)' }}>{sealed.recipientName}, someone wrote to you.</h1>
+            <div className="env-wrap closed">
+              <div className="envelope" role="img" aria-label="A sealed golden envelope">
+                <span className="letter" aria-hidden="true" /><span className="pocket" aria-hidden="true" /><span className="flap" aria-hidden="true" />
+                <span className="seal" aria-hidden="true">W</span>
+              </div>
+            </div>
+            <p className="env-hint">Sealed until midnight on 1 January 2027 (Nairobi time).</p>
+            {left > 0 ? (
+              <p aria-live="off" style={{ fontFamily: 'var(--serif)', fontSize: '1.6rem' }}>
+                {parts[0]}d {String(parts[1]).padStart(2, '0')}h {String(parts[2]).padStart(2, '0')}m {String(parts[3]).padStart(2, '0')}s
+              </p>
+            ) : <p className="muted" role="status">Unsealing…</p>}
+            <p className="small muted">Keep this link. Come back at midnight to open it.</p>
+          </>
+        )}
         {data && phase !== 'open' && (
           <>
             <h1 style={{ fontSize: 'clamp(2rem, 6vw, 3rem)' }}>{data.recipientName}, someone wrote to you.</h1>
