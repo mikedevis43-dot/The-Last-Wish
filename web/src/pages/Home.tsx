@@ -34,6 +34,7 @@ export function Home() {
           <p className="eyebrow">One World · One Queue · One Moment</p>
           <h1>THE LAST WISH</h1>
           <p className="headline">Some words deserve a moment of their own.</p>
+          <div className="hero-story"><Story /></div>
           <p className="lede">Before one year becomes another, there are things we want to say. A wish. A confession. A thank you. A final thought. Give your words a place in the moment the world begins again.</p>
           {xmas.visible && <p className="lede" style={{ marginTop: '-0.4rem' }}><strong style={{ color: 'var(--gold-2)', fontWeight: 500 }}>Christmas wishes, 20 to 26 December.</strong> {xmas.beforeChristmas ? 'Send someone a private wish that opens at midnight on Christmas.' : 'Send someone a private Christmas wish today.'}{xmas.queueOpen ? ' The World Queue has a Christmas edition until the end of 26 December.' : ' On 25 and 26 December, share a Christmas wish with the world in the World Queue.'}</p>}
           <div className="row">
@@ -78,7 +79,6 @@ export function Home() {
               </ol>
             </div>
           </div>
-          <div style={{ marginTop: '2rem' }}><Story /></div>
         </div>
       </section>
 
