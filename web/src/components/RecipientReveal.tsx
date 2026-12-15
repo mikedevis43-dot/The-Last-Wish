@@ -5,7 +5,7 @@ import './reveal.css';
 
 type Stage = 'room' | 'door' | 'envelope' | 'done';
 
-/** The full reveal takes about 20 seconds from the tap: 8.5 s for the door, 11.5 s for the envelope floating out of it. */
+/** The full reveal takes about 20 seconds from the tap: 8.5 s for the door and passing through it, 11.5 s for the envelope waiting on the other side. */
 const DOOR_MS = 8500;
 const ENVELOPE_MS = 11500;
 
@@ -81,6 +81,8 @@ export function RecipientReveal({ recipientName, reduced, onOpened, onDone }: {
 
       {stage === 'envelope' && (
         <div className="rv-stage" role="status" aria-label="Your golden envelope is opening">
+          <span className="rv-sky" />
+          <span className="rv-stars">{STARS.map((st, i) => <i key={i} style={st} />)}</span>
           <span className="rv-rays" />
           {Array.from({ length: 14 }, (_, i) => <span key={i} className="rv-mote" style={{ ['--i' as string]: i }} />)}
           <div className="env-wrap rv-env">
