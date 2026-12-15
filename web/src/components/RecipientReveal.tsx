@@ -5,8 +5,20 @@ import './reveal.css';
 
 type Stage = 'room' | 'door' | 'envelope' | 'done';
 
+/** The full reveal takes about 20 seconds from the tap: 10 s for the door, 10 s for the envelope. */
+const DOOR_MS = 10000;
+const ENVELOPE_MS = 10000;
+
+// A fixed, evenly scattered starfield (same on every visit).
+const STARS = Array.from({ length: 140 }, (_, i) => {
+  const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const size = r(3) < 0.1 ? 3 : r(3) < 0.4 ? 2 : 1.2;
+  return { left: `${r(1) * 100}%`, top: `${r(2) * 64}%`, width: `${size}px`, height: `${size}px`,
+    animationDelay: `${(r(4) * 6).toFixed(2)}s`, animationDuration: `${(3 + r(5) * 4).toFixed(2)}s`, opacity: 0.5 + r(6) * 0.5 } as React.CSSProperties;
+});
+
 /**
- * The recipient's reveal: a dark room with a door at the far end. Tapping it swings the door
+ * The recipient's reveal: a bright starry night sky with a door standing alone under the moon. Tapping it swings the door
  * slowly open, golden light floods out, and the golden envelope then opens over five seconds.
  */
 export function RecipientReveal({ recipientName, reduced, onOpened, onDone }: {
@@ -35,8 +47,8 @@ export function RecipientReveal({ recipientName, reduced, onOpened, onDone }: {
     onOpened();
     if (reduced) return finish();
     setStage('door');
-    later(4200, () => setStage('envelope'));
-    later(4200 + 5000, finish);
+    later(DOOR_MS, () => setStage('envelope'));
+    later(DOOR_MS + ENVELOPE_MS, finish);
   };
 
   const skip = () => { timers.current.forEach(clearTimeout); if (stage === 'room') onOpened(); finish(); };
@@ -45,8 +57,10 @@ export function RecipientReveal({ recipientName, reduced, onOpened, onDone }: {
   return createPortal(
     <div className={`rv rv-s-${stage}${leaving ? ' rv-leaving' : ''}`} onClick={stage === 'room' ? knock : undefined}>
       <div className="rv-scene" aria-hidden={stage !== 'room'}>
-        <span className="rv-ceiling" /><span className="rv-wall-l" /><span className="rv-wall-r" />
-        <span className="rv-back" /><span className="rv-floor" /><span className="rv-spill" />
+        <span className="rv-sky" /><span className="rv-milky" />
+        <span className="rv-stars">{STARS.map((st, i) => <i key={i} style={st} />)}</span>
+        <span className="rv-moon" />
+        <span className="rv-ground" /><span className="rv-shadow" /><span className="rv-spill" />
         <span className="rv-glow" />
         <span className="rv-doorway">
           <button ref={doorRef} type="button" className="rv-door" aria-label="Open the door"
