@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './envelope.css';
 import { api, ApiError, countWords, newRequestId } from '../lib/api';
 import { usePrefersReducedMotion, useServer, formatNairobi } from '../lib/server';
+import { useChristmas } from '../lib/christmas';
 
 type Phase = 'closed' | 'opening' | 'open' | 'saving' | 'sealing' | 'sealed';
 
@@ -14,9 +15,9 @@ interface Props {
 const DRAFT_KEY = (sid: string) => `lw.draft.personal.${sid}`;
 
 export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
-  const { settings, offsetMs } = useServer();
-  const christmasAt = Date.parse(settings?.christmasDispatchAt ?? '2026-12-25T00:00:00+03:00');
-  const christmasOpen = Date.now() + offsetMs < christmasAt;
+  const { settings } = useServer();
+  const xmas = useChristmas(5000);
+  const christmasOpen = xmas.personalOpen;
   const limit = settings?.wordLimit ?? 100;
   const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<Phase>('closed');
@@ -130,7 +131,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
             <div className="field">
               <span id="occ-label" style={{ display: 'block', fontSize: '0.82rem', color: '#6b5a3a', marginBottom: '0.35rem' }}>When should it open?</span>
               <div className="segmented" role="group" aria-labelledby="occ-label">
-                <button type="button" aria-pressed={when === 'christmas'} onClick={() => setOccasion('christmas')}>Christmas · 25 Dec</button>
+                <button type="button" aria-pressed={when === 'christmas'} onClick={() => setOccasion('christmas')}>{xmas.beforeChristmas ? 'Christmas · 25 Dec' : 'Christmas · now'}</button>
                 <button type="button" aria-pressed={when === 'newyear'} onClick={() => setOccasion('newyear')}>New Year · 1 Jan</button>
               </div>
             </div>
@@ -149,7 +150,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
             {phase === 'saving' ? 'Sealing…' : 'Send'}
           </button>
           <p className="small" style={{ color: '#6b5a3a', marginTop: '0.8rem' }}>
-            Private. We email it at midnight on {when === 'christmas' ? '25 December 2026' : '1 January 2027'} (Nairobi time). Delivery times depend on email networks.
+            {when === 'christmas' && !xmas.beforeChristmas ? 'Private. It is Christmas, so we email it right away. Delivery times depend on email networks.' : `Private. We email it at midnight on ${when === 'christmas' ? '25 December 2026' : '1 January 2027'} (Nairobi time). Delivery times depend on email networks.`}
           </p>
         </form>
       )}
@@ -162,7 +163,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
           {saved.whatsappUrl && (
             <div className="stack center">
               <a className="btn" href={saved.whatsappUrl} target="_blank" rel="noopener noreferrer">Send the teaser on WhatsApp</a>
-              <p className="small muted">WhatsApp opens with a teaser ready to send to {recipientName}: a sealed envelope that opens at midnight. The full message is also emailed to them at midnight. You can find this button later in My messages.</p>
+              <p className="small muted">{Date.parse(saved.when) > Date.now() + 60_000 ? <>WhatsApp opens with a teaser ready to send to {recipientName}: a sealed envelope that opens at midnight. The full message is also emailed to them at midnight.</> : <>WhatsApp opens with a message ready to send to {recipientName}, with the link to their wish. It is also on its way to their email.</>} You can find this button later in My messages.</p>
             </div>
           )}
           {phase === 'sealed' && !disabled && (

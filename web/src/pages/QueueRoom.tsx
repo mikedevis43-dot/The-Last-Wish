@@ -157,7 +157,7 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
   const navigate = useNavigate();
   const limit = settings?.wordLimit ?? 100;
   const [message, setMessage] = useState(() => localStorage.getItem(DRAFT(session.id)) ?? '');
-  const [category, setCategory] = useState('Messages to the World');
+  const [category, setCategory] = useState(() => categories.includes('Christmas Wishes') ? 'Christmas Wishes' : 'Messages to the World');
   const [publicConsent, setPublicConsent] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [country, setCountry] = useState('');

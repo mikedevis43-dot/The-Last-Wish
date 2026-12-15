@@ -5,6 +5,7 @@ import { RecipientReveal } from '../components/RecipientReveal';
 import { api, ApiError } from '../lib/api';
 import { formatNairobi, usePrefersReducedMotion, useServer } from '../lib/server';
 import { WishCard, Wish } from '../components/WishCard';
+import { useChristmas } from '../lib/christmas';
 
 /** Pesapal returns the payer here (often inside our checkout iframe). We only report back; the backend decides. */
 export function PaymentReturn() {
@@ -51,6 +52,7 @@ export function PaymentReturn() {
 
 export function Wishes({ archive = false }: { archive?: boolean }) {
   const [params, setParams] = useSearchParams();
+  const xmas = useChristmas();
   const period = params.get('period') ?? '';
   const [items, setItems] = useState<Wish[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -86,9 +88,10 @@ export function Wishes({ archive = false }: { archive?: boolean }) {
     <section className="section">
       <div className="container">
         <p className="eyebrow">{archive ? 'Archive' : 'Live stream'}</p>
-        <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.6rem)' }}>{period === 'first_wishes' ? 'First Wishes' : period === 'last_wishes' ? 'Last Wishes' : 'Wishes from around the world'}</h1>
+        <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.6rem)' }}>{period === 'christmas' ? 'Christmas Wishes' : period === 'first_wishes' ? 'First Wishes' : period === 'last_wishes' ? 'Last Wishes' : 'Wishes from around the world'}</h1>
         <div className="tabs" role="group" aria-label="Filter by event">
           <button className="btn quiet sm" aria-pressed={!period} onClick={() => setParams({})}>All</button>
+          {xmas.queueOpen && <button className="btn quiet sm" aria-pressed={period === 'christmas'} onClick={() => setParams({ period: 'christmas' })}>Christmas</button>}
           <button className="btn quiet sm" aria-pressed={period === 'last_wishes'} onClick={() => setParams({ period: 'last_wishes' })}>Last Wishes</button>
           <button className="btn quiet sm" aria-pressed={period === 'first_wishes'} onClick={() => setParams({ period: 'first_wishes' })}>First Wishes</button>
         </div>

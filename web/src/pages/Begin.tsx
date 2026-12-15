@@ -70,7 +70,7 @@ export function Begin() {
           amountMinor={choice === 'world' ? settings.prices.worldEntry : settings.prices.personalEntry}
           explanation={choice === 'world'
             ? <>You will receive a queue number in a 30-person segment. When you are called you have {Math.round(settings.gracePeriodSeconds / 60)} minutes to enter, then {settings.worldSessionSeconds} seconds to write up to {settings.wordLimit} words. If you have already completed a World Queue turn, joining another segment costs {`KES ${settings.prices.worldReturn / 100}`} and the checkout will show that price.</>
-            : <>Your private room opens with a {Math.round(settings.personalSessionSeconds / 60)}-minute timer that starts when you enter. Write as many separate messages as you like until it ends. Each one opens at midnight on Christmas (25 December) or New Year (1 January 2027), Nairobi time. You choose for each message.</>}
+            : <>Your private room opens with a {Math.round(settings.personalSessionSeconds / 60)}-minute timer that starts when you enter. Write as many separate messages as you like until it ends. Each one opens at midnight on 1 January 2027, Nairobi time. From 20 to 26 December you can also choose Christmas for any message.</>}
           onClose={() => setChoice(null)}
           onDone={onDone}
         />

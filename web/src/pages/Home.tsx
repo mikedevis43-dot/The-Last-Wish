@@ -6,10 +6,13 @@ import { Choices } from '../components/Choices';
 import { WishCard, Wish } from '../components/WishCard';
 import { api } from '../lib/api';
 import { useServer, formatNairobi } from '../lib/server';
-import { FAQ_ITEMS } from './Faq';
+import { useFaqItems } from './Faq';
+import { useChristmas } from '../lib/christmas';
 
 export function Home() {
   const { settings } = useServer();
+  const xmas = useChristmas();
+  const faq = useFaqItems();
   const [wishes, setWishes] = useState<Wish[]>([]);
   useEffect(() => {
     let stop = false;
@@ -31,7 +34,7 @@ export function Home() {
           <h1>THE LAST WISH</h1>
           <p className="headline">Some words deserve a moment of their own.</p>
           <p className="lede">Before one year becomes another, there are things we want to say. A wish. A confession. A thank you. A final thought. Give your words a place in the moment the world begins again.</p>
-          <p className="lede" style={{ marginTop: '-0.4rem' }}><strong style={{ color: 'var(--gold-2)', fontWeight: 500 }}>New: Christmas wishes.</strong> Send someone a private wish that opens at midnight on Christmas, or one that opens as 2027 begins.</p>
+          {xmas.visible && <p className="lede" style={{ marginTop: '-0.4rem' }}><strong style={{ color: 'var(--gold-2)', fontWeight: 500 }}>Christmas wishes, 20 to 26 December.</strong> {xmas.beforeChristmas ? 'Send someone a private wish that opens at midnight on Christmas.' : 'Send someone a private Christmas wish today.'}{xmas.queueOpen ? ' The World Queue has a Christmas edition until the end of 26 December.' : ' On 25 and 26 December, share a Christmas wish with the world in the World Queue.'}</p>}
           <div className="row">
             <Link className="btn" to="/begin">Enter the experience</Link>
             <a className="btn ghost" href="#how">Explore how it works</a>
@@ -59,6 +62,7 @@ export function Home() {
                 <li>When you are called, enter your writing room.</li>
                 <li>Write your message to the world: 60 seconds, 100 words.</li>
                 <li>Extend your time if you need to.</li>
+                {xmas.visible && <li>On 25 and 26 December, choose Christmas Wishes to send the world a Christmas message.</li>}
               </ol>
             </div>
             <div className="card">
@@ -69,7 +73,7 @@ export function Home() {
                 <li>Address a message to someone: their name and email, plus WhatsApp if you like.</li>
                 <li>Write inside a golden envelope.</li>
                 <li>Save as many messages as you like during your 5 minutes.</li>
-                <li>Choose when it opens: midnight on Christmas or on New Year.</li>
+                <li>{xmas.visible ? 'Choose when it opens: Christmas (until 26 Dec) or midnight on New Year.' : 'Every envelope is sent at midnight on 1 January 2027.'}</li>
               </ol>
             </div>
           </div>
@@ -88,12 +92,12 @@ export function Home() {
       </section>
 
       <section className="section" style={{ paddingTop: 0 }}>
-        <div className="container grid-3">
-          <div className="card">
-            <p className="eyebrow">25 December 2026</p>
+        <div className={`container ${xmas.visible ? 'grid-3' : 'grid-2'}`}>
+          {xmas.visible && <div className="card">
+            <p className="eyebrow">20 – 26 December 2026</p>
             <h3>Christmas Wishes</h3>
-            <p className="muted">Private wishes for the people you love, sealed in a golden envelope and opened at midnight on Christmas, Nairobi time. Choose Christmas when you write.</p>
-          </div>
+            <p className="muted">Private Christmas wishes for the people you love, sealed in a golden envelope and opened at midnight on Christmas (written on 25 or 26 December, they arrive right away). On 25 and 26 December the World Queue has a Christmas edition too. Closes at the end of 26 December.</p>
+          </div>}
           <div className="card">
             <p className="eyebrow">20 – 31 December 2026</p>
             <h3>Last Wishes</h3>
@@ -123,7 +127,7 @@ export function Home() {
         <div className="narrow">
           <p className="eyebrow center">Questions</p>
           <h2 className="center">Before you begin</h2>
-          {FAQ_ITEMS.slice(0, 5).map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+          {faq.slice(0, 5).map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
           <p className="center" style={{ marginTop: '1.5rem' }}><Link to="/faq">All questions</Link></p>
         </div>
       </section>

@@ -11,6 +11,9 @@ export const DEFAULT_SETTINGS = {
   new_year_at: '2027-01-01T00:00:00+03:00',
   private_dispatch_at: '2027-01-01T00:00:00+03:00',
   christmas_dispatch_at: '2026-12-25T00:00:00+03:00',
+  // Christmas edition (owner decision, 15 Dec): private Christmas wishes 20-26 Dec, Christmas World Queue 25-26 Dec.
+  christmas_queue_opens_at: '2026-12-25T00:00:00+03:00',
+  christmas_closes_at: '2026-12-26T23:59:59+03:00',
   grace_period_seconds: 120,
   segment_capacity: 30,
   world_session_seconds: 60,
@@ -70,6 +73,13 @@ export function eventPeriod(s: Settings, now = new Date()): EventPeriod {
   return 'closed';
 }
 
+export function christmasPersonalOpen(s: Settings, now = Date.now()) {
+  return now <= Date.parse(s.christmas_closes_at);
+}
+export function christmasQueueOpen(s: Settings, now = Date.now()) {
+  return now >= Date.parse(s.christmas_queue_opens_at) && now <= Date.parse(s.christmas_closes_at);
+}
+
 export function participationOpen(s: Settings, now = new Date()): boolean {
   const p = eventPeriod(s, now);
   return p === 'last_wishes' || p === 'first_wishes';
@@ -99,6 +109,8 @@ export function publicSettings(s: Settings) {
     newYearAt: s.new_year_at,
     privateDispatchAt: s.private_dispatch_at,
     christmasDispatchAt: s.christmas_dispatch_at,
+    christmasQueueOpensAt: s.christmas_queue_opens_at,
+    christmasClosesAt: s.christmas_closes_at,
     gracePeriodSeconds: s.grace_period_seconds,
     segmentCapacity: s.segment_capacity,
     worldSessionSeconds: s.world_session_seconds,

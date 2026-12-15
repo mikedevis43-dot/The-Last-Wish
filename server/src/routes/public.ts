@@ -11,7 +11,7 @@ import { createPayment, verifyPayment, paymentView, findPaymentByProviderRef } f
 import { mockSetOutcome } from '../payments/mock.js';
 import {
   savePersonalMessage, personalMessageStatus, listMyPersonalMessages, openRecipientMessage,
-  submitWorldMessage, publicStream, PUBLIC_CATEGORIES,
+  submitWorldMessage, publicStream, PUBLIC_CATEGORIES, activeCategories,
 } from '../messages.js';
 
 function parse<T>(schema: z.ZodType<T>, data: unknown): T {
@@ -28,7 +28,7 @@ const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, 'Invalid reference.');
 export async function publicRoutes(app: FastifyInstance) {
   app.get('/api/time', async () => {
     const s = await getSettings();
-    return { serverNow: Date.now(), period: eventPeriod(s), settings: publicSettings(s), categories: PUBLIC_CATEGORIES };
+    return { serverNow: Date.now(), period: eventPeriod(s), settings: publicSettings(s), categories: activeCategories(s) };
   });
 
   app.get('/api/health', async () => {

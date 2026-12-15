@@ -2,6 +2,7 @@ import { PAYMENT_PROVIDER_NAME } from '../lib/api';
 import { Link } from 'react-router-dom';
 import { Story } from '../components/Story';
 import { Choices } from '../components/Choices';
+import { useChristmas } from '../lib/christmas';
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? 'support@thelastwish.example';
 
@@ -18,11 +19,12 @@ function Page({ eyebrow, title, children }: { eyebrow: string; title: string; ch
 }
 
 export function HowItWorks() {
+  const xmas = useChristmas();
   return (
     <>
       <Page eyebrow="How it works" title="One world. One queue. One moment.">
         <p>The Last Wish has two experiences. Choose the one that fits what you want to say. You can switch later for KES 10.</p>
-        <p>This season you can also send Christmas wishes: private messages that open at midnight on 25 December 2026. Every private message lets you choose Christmas or New Year.</p>
+        {xmas.visible && <p>Christmas edition, 20 to 26 December: choose Christmas for any private message and it opens at midnight on 25 December 2026 (or straight away if written on 25 or 26 December). On 25 and 26 December the World Queue also has a Christmas Wishes category. Everything Christmas closes at the end of 26 December.</p>}
         <h2>The World Queue</h2>
         <p>For messages to the world, to humanity, or to someone who may never read them.</p>
         <ol>
@@ -40,7 +42,7 @@ export function HowItWorks() {
           <li>Open the golden envelope and add the recipient’s name and email. Add their WhatsApp number too if you want to send them a sealed teaser.</li>
           <li>Write up to 100 words and press Send. The envelope only seals once your message is safely saved.</li>
           <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 20.</li>
-          <li>Choose when each envelope opens: midnight on 25 December 2026 (Christmas) or midnight on 1 January 2027 (New Year), Nairobi time. At that moment we email a private link to open it.</li>
+          <li>{xmas.visible ? 'Choose when each envelope opens: Christmas (until 26 December) or midnight on 1 January 2027 (New Year), Nairobi time. At that moment we email a private link to open it.' : 'At midnight on 1 January 2027 (Nairobi time), every envelope is sent with a private link to open it.'}</li>
         </ol>
       </Page>
       <section className="section" style={{ paddingTop: 0 }}><div className="container"><Story /></div></section>

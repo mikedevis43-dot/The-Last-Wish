@@ -1,12 +1,13 @@
 import { PAYMENT_PROVIDER_NAME } from '../lib/api';
 import { Link } from 'react-router-dom';
+import { useChristmas } from '../lib/christmas';
 
-export const FAQ_ITEMS = [
+export const FAQ_ITEMS: { q: string; a: string; christmas?: boolean }[] = [
   { q: 'What is The Last Wish?', a: 'A New Year event where you can write a message to the world through the World Queue, or private messages to specific people through Personal Messages. It runs from 20 December 2026 to 3 January 2027, Nairobi time.' },
   { q: 'How much does it cost?', a: 'World Queue entry is KES 20 for 60 seconds and 100 words. Personal Messages is KES 20 for 5 minutes, with up to 100 words per message. Extensions are KES 20 (2 more minutes in the World Queue, 3 more in Personal Messages). Switching between experiences costs KES 10, and joining another World Queue segment after finishing a turn costs KES 10.' },
   { q: 'How do I pay?', a: `Through ${PAYMENT_PROVIDER_NAME}’s secure checkout, using M-Pesa or card. We never see your card or M-Pesa PIN. Access is only unlocked after ${PAYMENT_PROVIDER_NAME} confirms the payment to our server.` },
-  { q: 'Can I send a Christmas wish?', a: 'Yes. When you write a private message, choose Christmas and it opens at midnight on 25 December 2026, Nairobi time. Choose New Year and it opens at midnight on 1 January 2027. Same price, same golden envelope. The Christmas option closes once Christmas midnight has passed.' },
-  { q: 'When are private messages delivered?', a: 'Each private message is scheduled for 00:00 on the date the sender chose: 25 December 2026 (Christmas) or 1 January 2027 (New Year), Nairobi time. Email networks can add delays, so we cannot promise every email lands at exactly midnight. If you add their WhatsApp number, you can also send them a teaser from your own WhatsApp: a sealed envelope with a countdown that opens at midnight. Messages written after midnight are sent shortly after they are saved.' },
+  { christmas: true, q: 'Can I send a Christmas wish?', a: 'Yes, from 20 to 26 December 2026. When you write a private message, choose Christmas. Written before Christmas, it stays sealed until midnight on 25 December (Nairobi time); written on 25 or 26 December, it is delivered right away. Same price, same golden envelope. On 25 and 26 December the World Queue also has a Christmas edition: pick the Christmas Wishes category to share a Christmas wish with the world. All Christmas options close at the end of 26 December.' },
+  { q: 'When are private messages delivered?', a: 'New Year messages are scheduled for 00:00 on 1 January 2027, Nairobi time. Christmas wishes (20 to 26 December) open at 00:00 on 25 December, or right away if written on Christmas Day or Boxing Day. Email networks can add delays, so we cannot promise every email lands at exactly midnight. If you add their WhatsApp number, you can also send them a teaser from your own WhatsApp: a sealed envelope with a countdown that opens at midnight. Messages written after midnight are sent shortly after they are saved.' },
   { q: 'Will my private messages ever be public?', a: 'No. Private messages never appear in the public stream, archive or moderation tools. They are encrypted when stored and the recipient opens them with a private link.' },
   { q: 'Do I need an account or a verification code?', a: 'No. There are no accounts, no OTP codes and no phone verification. Your browser keeps an anonymous reference so you can refresh without losing your place.' },
   { q: 'Can I book more than one queue number?', a: 'Yes. Each number is paid separately. There is no fast-track or VIP: everyone waits in order.' },
@@ -16,13 +17,19 @@ export const FAQ_ITEMS = [
   { q: 'What happens after 3 January?', a: 'Submissions close at 23:59:59 on 3 January 2027, Nairobi time. The website and the public archive stay open.' },
 ];
 
+/** FAQ items for right now: Christmas questions disappear after 26 December. */
+export function useFaqItems() {
+  const xmas = useChristmas();
+  return FAQ_ITEMS.filter((f) => !f.christmas || xmas.visible);
+}
+
 export function Faq() {
   return (
     <section className="section">
       <div className="narrow">
         <p className="eyebrow">Questions</p>
         <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.4rem)' }}>Frequently asked questions</h1>
-        {FAQ_ITEMS.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+        {useFaqItems().map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
         <p style={{ marginTop: '2rem' }}>Still need help? <Link to="/contact">Contact us</Link>.</p>
       </div>
     </section>

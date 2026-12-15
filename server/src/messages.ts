@@ -1,7 +1,7 @@
 import { pool, tx, one, many } from './db.js';
 import { decrypt, encrypt, hashToken, randomToken } from './crypto.js';
 import { bad, conflict, notFound } from './errors.js';
-import { getSettings, eventPeriod } from './settings.js';
+import { getSettings, eventPeriod, christmasPersonalOpen, christmasQueueOpen, Settings } from './settings.js';
 import { sessionForParticipant, settleExpiry, isLive } from './sessions.js';
 import { cleanText, countWords, normaliseContact } from './text.js';
 import { config } from './config.js';
@@ -28,6 +28,12 @@ export const PUBLIC_CATEGORIES = [
   'Last Wishes', 'Letters to Humanity', 'Messages to the World', 'Gratitude', 'Love', 'Dreams',
   'Regrets', 'Confessions', 'New Beginnings', 'First Wishes',
 ] as const;
+export const CHRISTMAS_CATEGORY = 'Christmas Wishes';
+
+/** Categories a World Queue writer can pick right now (Christmas Wishes only on 25-26 Dec). */
+export function activeCategories(s: Settings): string[] {
+  return christmasQueueOpen(s) ? [CHRISTMAS_CATEGORY, ...PUBLIC_CATEGORIES] : [...PUBLIC_CATEGORIES];
+}
 
 interface SavePersonalInput {
   participantId: string;
@@ -59,8 +65,8 @@ export async function savePersonalMessage(input: SavePersonalInput) {
     if (!teaser) throw bad('teaser_whatsapp', 'Enter the WhatsApp number with country code, for example +254712345678, or leave it blank.');
   }
   const occasion: Occasion = input.occasion === 'christmas' ? 'christmas' : 'newyear';
-  if (occasion === 'christmas' && Date.now() >= Date.parse(s.christmas_dispatch_at))
-    throw bad('christmas_closed', 'Christmas wishes have already been delivered. Choose New Year instead.');
+  if (occasion === 'christmas' && !christmasPersonalOpen(s))
+    throw bad('christmas_closed', 'Christmas wishes have closed. Choose New Year instead.');
   const message = cleanText(input.message);
   const words = countWords(message);
   if (words === 0) throw bad('message_empty', 'Write your message first.');
@@ -179,7 +185,7 @@ export async function submitWorldMessage(input: WorldMessageInput) {
   if (words === 0) throw bad('message_empty', 'Write your message first.');
   if (words > s.word_limit) throw bad('word_limit', `Your message is ${words} words. The limit is ${s.word_limit}.`);
   if (message.length > 2000) throw bad('message_length', 'Your message is too long.');
-  const category = (PUBLIC_CATEGORIES as readonly string[]).includes(input.category) ? input.category : 'Messages to the World';
+  const category = activeCategories(s).includes(input.category) ? input.category : 'Messages to the World';
   const displayName = input.displayName ? cleanText(input.displayName).slice(0, 40) : null;
   const country = input.countryConsent && input.country ? cleanText(input.country).slice(0, 56) : null;
   const period = eventPeriod(s);
@@ -211,6 +217,8 @@ export async function publicStream(opts: { period?: string; before?: string; lim
   let where = "moderation_status='approved' AND public_consent = true";
   if (opts.period === 'last_wishes' || opts.period === 'first_wishes') {
     params.push(opts.period); where += ` AND event_period=$${params.length}`;
+  } else if (opts.period === 'christmas') {
+    params.push(CHRISTMAS_CATEGORY); where += ` AND category=$${params.length}`;
   }
   if (opts.before && !Number.isNaN(Date.parse(opts.before))) {
     params.push(new Date(opts.before)); where += ` AND approved_at < $${params.length}`;

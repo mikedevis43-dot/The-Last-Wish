@@ -47,6 +47,9 @@ async function main() {
   await setSetting('first_wishes_opens_at', new Date(now + 3 * 86400000 + 1000).toISOString());
   await setSetting('private_dispatch_at', new Date(now + 40000).toISOString());
   await setSetting('christmas_dispatch_at', new Date(now + 39000).toISOString());
+  const t0 = await api('GET', '/api/time');
+  assert.ok(!t0.body.categories.includes('Christmas Wishes'));
+  await setSetting('christmas_queue_opens_at', new Date(now - 1000).toISOString());
   await setSetting('grace_period_seconds', 4);
   await setSetting('world_session_seconds', 6);
   await setSetting('world_extension_seconds', 10);
@@ -139,7 +142,7 @@ async function main() {
   ok('cannot enter out of turn or with another participant’s entry');
   const ws = await api('POST', `/api/world-queue/${wb.grantedQueueEntryId}/enter`, { ref: B });
   assert.equal(ws.body.status, 'active'); assert.equal(ws.body.type, 'world');
-  const wmsg = await api('POST', '/api/world-messages', { ref: B, body: { sessionId: ws.body.id, message: 'Peace to everyone reading this.', category: 'Gratitude', publicConsent: true, displayName: 'B', country: 'Kenya', countryConsent: true } });
+  const wmsg = await api('POST', '/api/world-messages', { ref: B, body: { sessionId: ws.body.id, message: 'Peace to everyone reading this.', category: 'Christmas Wishes', publicConsent: true, displayName: 'B', country: 'Kenya', countryConsent: true } });
   assert.equal(wmsg.body.moderationStatus, 'pending');
   ok('world writer submits a consented message into moderation');
   const wext = await pay(B, 'world_extension', { sessionId: ws.body.id });
@@ -190,6 +193,9 @@ async function main() {
   assert.equal((await api('POST', `/api/admin/moderation/${mod.body.items[0].id}/reject`, { cookie, body: {} })).status, 400);
   await api('POST', `/api/admin/moderation/${mod.body.items[0].id}/approve`, { cookie, body: {} });
   const stream1 = await api('GET', '/api/public-stream');
+  const xs = await api('GET', '/api/public-stream?period=christmas');
+  assert.equal(xs.body.items.length, 1); assert.equal(xs.body.items[0].category, 'Christmas Wishes');
+  ok('Christmas World Queue: category only during 25-26 Dec window, own stream filter');
   assert.equal(stream1.body.items.length, 1);
   assert.equal(stream1.body.items[0].country, 'Kenya');
   assert.ok(!JSON.stringify(stream1.body).includes('participant'));
