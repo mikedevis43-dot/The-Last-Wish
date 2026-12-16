@@ -16,9 +16,12 @@ export const DEFAULT_SETTINGS = {
   christmas_closes_at: '2026-12-26T23:59:59+03:00',
   grace_period_seconds: 120,
   segment_capacity: 30,
+  // World Queue turn (owner decision 16 Dec): admitted world_prep_seconds before the turn to fill in details
+  // (message box locked, countdown), then world_session_seconds of shared queue time, then world_continuation_seconds
+  // of private time that runs outside the queue while the next writer starts.
   world_session_seconds: 60,
-  // Time a called World Queue writer gets to fill in details before the writing timer starts by itself (owner decision 16 Dec).
-  world_prep_seconds: 120,
+  world_prep_seconds: 60,
+  world_continuation_seconds: 60,
   world_extension_seconds: 120,
   personal_session_seconds: 300,
   personal_extension_seconds: 180,
@@ -117,6 +120,7 @@ export function publicSettings(s: Settings) {
     segmentCapacity: s.segment_capacity,
     worldSessionSeconds: s.world_session_seconds,
     worldPrepSeconds: s.world_prep_seconds,
+    worldContinuationSeconds: s.world_continuation_seconds,
     worldExtensionSeconds: s.world_extension_seconds,
     personalSessionSeconds: s.personal_session_seconds,
     personalExtensionSeconds: s.personal_extension_seconds,

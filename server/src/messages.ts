@@ -2,7 +2,7 @@ import { pool, tx, one, many } from './db.js';
 import { decrypt, encrypt, hashToken, randomToken } from './crypto.js';
 import { bad, conflict, notFound } from './errors.js';
 import { getSettings, eventPeriod, christmasPersonalOpen, christmasQueueOpen, Settings } from './settings.js';
-import { sessionForParticipant, settleExpiry, isLive } from './sessions.js';
+import { sessionForParticipant, settleExpiry, isLive, notStartedYet } from './sessions.js';
 import { cleanText, countWords, normaliseContact } from './text.js';
 import { config } from './config.js';
 
@@ -191,6 +191,7 @@ export async function submitWorldMessage(input: WorldMessageInput) {
     const sess = await sessionForParticipant(c, input.sessionId, input.participantId, true);
     if (sess.session_type !== 'world') throw bad('wrong_type', 'This is not a World Queue session.');
     if (!isLive(sess)) throw conflict('session_ended', 'Your writing time has ended. Your message was not submitted.');
+    if (notStartedYet(sess)) throw conflict('not_started', 'Your writing time has not started yet.');
     if (clientRequestId) {
       const dup = await one(c, 'SELECT id, moderation_status FROM public_submissions WHERE session_id=$1 AND client_request_id=$2', [sess.id, clientRequestId]);
       if (dup) return { submissionId: dup.id, moderationStatus: dup.moderation_status, duplicate: true };

@@ -171,10 +171,17 @@ export async function adminRoutes(app: FastifyInstance) {
         } else {
           next = seg.allocated >= seg.capacity ? 'full' : 'open';
           await c.query('UPDATE world_queue_segments SET status=$2, paused_reason=NULL, updated_at=now() WHERE id=$1', [seg.id, next]);
-          // Called participants whose grace ran out during the pause get a fresh grace period instead of being skipped.
+          // Resume the segment.
           const s = await getSettings(c);
-          await c.query(`UPDATE world_queue_entries SET grace_expires_at = now() + make_interval(secs => $2::int)
-                         WHERE segment_id=$1 AND status='called'`, [seg.id, s.grace_period_seconds]);
+          // Whoever was getting ready gets a fresh get-ready minute, so nobody's turn starts unnoticed.
+          const moved = await many(c, `UPDATE world_queue_entries SET turn_starts_at = now() + make_interval(secs => $2::int),
+                           grace_expires_at = now() + make_interval(secs => $2::int + $3::int)
+                         WHERE segment_id=$1 AND status='called' AND turn_starts_at < now() + make_interval(secs => $2::int)
+                         RETURNING session_id, turn_starts_at`, [seg.id, s.world_prep_seconds, s.world_session_seconds]);
+          for (const m of moved) {
+            if (m.session_id) await c.query(`UPDATE sessions SET started_at=$2, expires_at=$2::timestamptz + make_interval(secs => base_seconds), updated_at=now()
+                                             WHERE id=$1 AND status='active'`, [m.session_id, m.turn_starts_at]);
+          }
           await tickSegment(c, seg.id);
         }
         await audit(c, a, `queue.${action}`, 'segment', seg.id, reason, { status: seg.status }, { status: next });

@@ -42,8 +42,13 @@ export async function joinQueue(c: pg.PoolClient, participantId: string, payment
 }
 
 /**
- * Advance one segment: skip called participants whose grace expired, complete writers whose
- * session ended, then call the next waiting participant. Must run inside a transaction.
+ * Advance one segment. Must run inside a transaction.
+ * Turn model (owner decision 16 Dec):
+ *  - 'called'  = admitted to the room world_prep_seconds before their turn (get-ready countdown, message box locked).
+ *  - 'writing' = their shared minute (world_session_seconds) is running; it starts at turn_starts_at by itself.
+ *  - when the shared minute ends the entry is 'completed' and the queue moves on, while the writer keeps a private
+ *    continuation minute in their own session (outside the queue).
+ * The next person is admitted the moment the current writer's turn starts, so they get the full get-ready minute.
  */
 export async function tickSegment(c: pg.PoolClient, segmentId: string, opts: { skipLocked?: boolean } = {}) {
   const seg = await one(c,
@@ -52,47 +57,56 @@ export async function tickSegment(c: pg.PoolClient, segmentId: string, opts: { s
   const s = await getSettings(c);
   const now = Date.now();
 
-  let active = await one<QueueEntry>(c,
-    "SELECT * FROM world_queue_entries WHERE segment_id=$1 AND status IN ('called','writing') FOR UPDATE", [segmentId]);
+  const rows = await many<QueueEntry & { turn_starts_at: Date | null; slot_ends_at: Date | null }>(c,
+    "SELECT * FROM world_queue_entries WHERE segment_id=$1 AND status IN ('called','writing') ORDER BY position_in_segment FOR UPDATE", [segmentId]);
+  let writer = rows.find((r) => r.status === 'writing') ?? null;
+  let called = rows.find((r) => r.status === 'called') ?? null;
 
-  if (active?.status === 'called' && active.grace_expires_at && active.grace_expires_at.getTime() < now) {
-    await c.query("UPDATE world_queue_entries SET status='skipped', skipped_at=now() WHERE id=$1", [active.id]);
-    active = null;
-  }
-
-  if (active?.status === 'writing') {
-    const sess = active.session_id
-      ? await one(c, 'SELECT * FROM sessions WHERE id=$1 FOR UPDATE', [active.session_id]) : null;
-    const holding = sess?.extension_hold_until && sess.extension_hold_until.getTime() > now;
-    const timeUp = sess && sess.status === 'active' && sess.expires_at.getTime() + EXPIRY_TOLERANCE_MS < now && !holding;
-    if (!sess || sess.status !== 'active' || timeUp) {
-      if (sess && sess.status === 'active') {
-        await c.query("UPDATE sessions SET status='expired', ended_at=now(), end_reason='time_up', updated_at=now() WHERE id=$1", [sess.id]);
-      }
-      await c.query("UPDATE world_queue_entries SET status='completed', completed_at=now() WHERE id=$1", [active.id]);
-      active = null;
+  // 1. The shared minute is over: the queue moves on. A writer who never entered is skipped.
+  if (writer && (!writer.slot_ends_at || writer.slot_ends_at.getTime() <= now)) {
+    if (writer.session_id) {
+      await c.query("UPDATE world_queue_entries SET status='completed', completed_at=now() WHERE id=$1", [writer.id]);
+    } else {
+      await c.query("UPDATE world_queue_entries SET status='skipped', skipped_at=now() WHERE id=$1", [writer.id]);
     }
+    writer = null;
   }
 
-  if (!active) {
+  // 2. The get-ready minute is over: their shared minute starts by itself.
+  if (!writer && called && called.turn_starts_at && called.turn_starts_at.getTime() <= now) {
+    const r = await one(c,
+      `UPDATE world_queue_entries SET status='writing',
+         slot_ends_at = turn_starts_at + make_interval(secs => $2::int) WHERE id=$1 RETURNING *`,
+      [called.id, s.world_session_seconds]);
+    writer = r;
+    called = null;
+    // A slot that already ended while the segment could not tick (e.g. a long pause) is settled on the next tick.
+  }
+
+  // 3. Admit the next person one get-ready period before their turn.
+  if (!called) {
     const next = await one<QueueEntry>(c,
       `SELECT * FROM world_queue_entries WHERE segment_id=$1 AND status='waiting'
        ORDER BY position_in_segment LIMIT 1 FOR UPDATE`, [segmentId]);
     if (next) {
-      await c.query(
-        `UPDATE world_queue_entries SET status='called', called_at=now(),
-           grace_expires_at = now() + make_interval(secs => $2::int) WHERE id=$1`,
-        [next.id, s.grace_period_seconds]);
-      await c.query('UPDATE world_queue_segments SET active_queue_entry_id=$2, updated_at=now() WHERE id=$1', [segmentId, next.id]);
-    } else {
-      await c.query('UPDATE world_queue_segments SET active_queue_entry_id=NULL, updated_at=now() WHERE id=$1', [segmentId]);
-      if (seg.status === 'full') {
-        const left = await one(c, "SELECT 1 FROM world_queue_entries WHERE segment_id=$1 AND status IN ('waiting','called','writing') LIMIT 1", [segmentId]);
-        if (!left) await c.query("UPDATE world_queue_segments SET status='closed', updated_at=now() WHERE id=$1", [segmentId]);
-      }
+      const earliest = now + s.world_prep_seconds * 1000;
+      const afterWriter = writer?.slot_ends_at ? writer.slot_ends_at.getTime() : 0;
+      const turnStarts = new Date(Math.max(earliest, afterWriter));
+      const r = await one(c,
+        `UPDATE world_queue_entries SET status='called', called_at=now(), turn_starts_at=$2,
+           grace_expires_at = $2::timestamptz + make_interval(secs => $3::int) WHERE id=$1 RETURNING *`,
+        [next.id, turnStarts, s.world_session_seconds]);
+      called = r;
     }
-  } else if (seg.active_queue_entry_id !== active.id) {
-    await c.query('UPDATE world_queue_segments SET active_queue_entry_id=$2, updated_at=now() WHERE id=$1', [segmentId, active.id]);
+  }
+
+  const activeId = writer?.id ?? called?.id ?? null;
+  if (seg.active_queue_entry_id !== activeId) {
+    await c.query('UPDATE world_queue_segments SET active_queue_entry_id=$2, updated_at=now() WHERE id=$1', [segmentId, activeId]);
+  }
+  if (!activeId && seg.status === 'full') {
+    const left = await one(c, "SELECT 1 FROM world_queue_entries WHERE segment_id=$1 AND status IN ('waiting','called','writing') LIMIT 1", [segmentId]);
+    if (!left) await c.query("UPDATE world_queue_segments SET status='closed', updated_at=now() WHERE id=$1", [segmentId]);
   }
 }
 
@@ -133,8 +147,8 @@ export async function queueStatus(entryId: string, participantId: string) {
   }
   const s = await getSettings();
   const seg = await one(pool, 'SELECT segment_number, status, capacity, allocated FROM world_queue_segments WHERE id=$1', [e.segment_id]);
-  // Rough estimate: each turn uses the base writing time plus some of the grace period.
-  const perTurn = s.world_session_seconds + Math.round(s.grace_period_seconds / 4);
+  // Each turn holds the queue for the shared minute only (the private minute runs outside the queue).
+  const perTurn = s.world_session_seconds;
   const session = e.session_id ? await one(pool, 'SELECT id, status, started_at, expires_at, extension_hold_until FROM sessions WHERE id=$1', [e.session_id]) : null;
   const displayStatus = e.status === 'waiting' && ahead <= 2 ? 'almost' : e.status;
   return {
@@ -146,36 +160,42 @@ export async function queueStatus(entryId: string, participantId: string) {
     status: e.status,
     displayStatus,
     peopleAhead: ahead,
-    estimatedWaitSeconds: e.status === 'waiting' ? ahead * perTurn : 0,
+    estimatedWaitSeconds: e.status === 'waiting' ? Math.max(0, ahead * perTurn - s.world_prep_seconds) : 0,
     estimateIsApproximate: true,
     calledAt: e.called_at,
     graceExpiresAt: e.grace_expires_at,
+    turnStartsAt: (e as any).turn_starts_at ?? null,
+    sharedEndsAt: (e as any).slot_ends_at ?? ((e as any).turn_starts_at ? new Date(new Date((e as any).turn_starts_at).getTime() + s.world_session_seconds * 1000) : null),
     session: session && { id: session.id, status: session.status, startedAt: session.started_at, expiresAt: session.expires_at, extensionHoldUntil: session.extension_hold_until },
     serverNow: new Date().toISOString(),
   };
 }
 
-/** Enter the writing room. Only allowed if the backend has called this entry and the grace period is still open. */
+/**
+ * Enter the writing room. Allowed once the backend has admitted this entry (get-ready minute) and until their
+ * shared minute ends. The session's clock is fixed to the turn: it starts at turn_starts_at and lasts the shared
+ * minute plus the private continuation minute, so entering late never adds time and never holds up the queue.
+ */
 export async function enterRoom(entryId: string, participantId: string) {
   return tx(async (c) => {
     const pre = await entryForParticipant(c, entryId, participantId);
     await tickSegment(c, pre.segment_id);
-    const e = (await one<QueueEntry>(c, 'SELECT * FROM world_queue_entries WHERE id=$1 FOR UPDATE', [entryId]))!;
-    if (e.status === 'writing' && e.session_id) return e.session_id; // idempotent
-    if (e.status !== 'called') {
-      throw conflict('not_your_turn', e.status === 'skipped'
-        ? 'Your grace period ended before you entered, so your turn was skipped.'
+    const e = (await one<QueueEntry & { turn_starts_at: Date | null; slot_ends_at: Date | null }>(c,
+      'SELECT * FROM world_queue_entries WHERE id=$1 FOR UPDATE', [entryId]))!;
+    if (e.session_id && ['called', 'writing', 'completed'].includes(e.status)) return e.session_id; // idempotent
+    const open = e.status === 'called' || (e.status === 'writing' && e.slot_ends_at && e.slot_ends_at.getTime() > Date.now());
+    if (!open || !e.turn_starts_at) {
+      throw conflict('not_your_turn', e.status === 'skipped' || e.status === 'writing'
+        ? 'Your turn ended before you entered, so it was skipped.'
         : 'It is not your turn yet.');
     }
     const s = await getSettings(c);
+    const total = s.world_session_seconds + s.world_continuation_seconds;
     const sess = await one(c,
-      // The writing timer starts when the writer first taps the message box (sessions/:id/start).
-      // Until then they get world_prep_seconds to fill in details; if they never tap it, the writing time
-      // follows on by itself, so the queue never stalls.
       `INSERT INTO sessions(participant_id, session_type, status, base_seconds, started_at, expires_at, queue_entry_id, source_payment_id)
-       VALUES ($1,'world','active',$2::int, NULL, now() + make_interval(secs => $2::int + $3::int), $4, $5) RETURNING id`,
-      [participantId, s.world_session_seconds, s.world_prep_seconds, e.id, e.payment_id]);
-    await c.query("UPDATE world_queue_entries SET status='writing', entered_at=now(), session_id=$2 WHERE id=$1", [e.id, sess.id]);
+       VALUES ($1,'world','active',$2::int, $3::timestamptz, $3::timestamptz + make_interval(secs => $2::int), $4, $5) RETURNING id`,
+      [participantId, total, e.turn_starts_at, e.id, e.payment_id]);
+    await c.query('UPDATE world_queue_entries SET entered_at=now(), session_id=$2 WHERE id=$1', [e.id, sess.id]);
     return sess.id as string;
   });
 }
@@ -183,10 +203,12 @@ export async function enterRoom(entryId: string, participantId: string) {
 export async function finishTurn(entryId: string, participantId: string) {
   await tx(async (c) => {
     const e = await entryForParticipant(c, entryId, participantId);
-    if (e.status !== 'writing') return;
     if (e.session_id) {
       await c.query("UPDATE sessions SET status='finished', ended_at=now(), end_reason='participant_finished', updated_at=now() WHERE id=$1 AND status='active'", [e.session_id]);
     }
+    // Finishing during the get-ready minute leaves the turn in place (their time starts by itself); finishing
+    // during the shared minute frees the queue early. The next writer's start time stays as promised.
+    if (e.status !== 'writing') return;
     await c.query("UPDATE world_queue_entries SET status='completed', completed_at=now() WHERE id=$1", [e.id]);
     await tickSegment(c, e.segment_id);
   });

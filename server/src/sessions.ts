@@ -11,15 +11,20 @@ export interface Session {
   queue_entry_id: string | null; ended_at: Date | null; end_reason: string | null; created_at: Date;
 }
 
+/** True while a world session is still in its get-ready time (message box locked). */
+export function notStartedYet(s: Session, now = Date.now()): boolean {
+  return !!s.started_at && s.started_at.getTime() > now + 1000;
+}
+
 export function isLive(s: Session, now = Date.now()): boolean {
   return s.status === 'active' && !!s.expires_at && s.expires_at.getTime() + EXPIRY_TOLERANCE_MS >= now;
 }
 
-/** Personal sessions expire lazily (world sessions are finalised by the queue tick). */
+/** Sessions expire lazily. World sessions run past their queue slot (private continuation minute), so they settle here too. */
 export async function settleExpiry(db: Db, s: Session): Promise<Session> {
   const now = Date.now();
   const holding = s.extension_hold_until && s.extension_hold_until.getTime() > now;
-  if (s.session_type === 'personal' && s.status === 'active' && s.expires_at &&
+  if (s.status === 'active' && s.expires_at &&
       s.expires_at.getTime() + EXPIRY_TOLERANCE_MS < now && !holding) {
     const u = await one<Session>(db,
       "UPDATE sessions SET status='expired', ended_at=now(), end_reason='time_up', updated_at=now() WHERE id=$1 AND status='active' RETURNING *",
@@ -64,15 +69,8 @@ export async function getSession(sessionId: string, participantId: string) {
 export async function startPersonalSession(sessionId: string, participantId: string) {
   return tx(async (c) => {
     const s = await sessionForParticipant(c, sessionId, participantId, true);
-    if (s.session_type === 'world') {
-      if (s.status !== 'active' || s.started_at) return sessionView(s);
-      if (!isLive(s)) throw conflict('session_ended', 'Your time to get ready has ended.');
-      const u = await one<Session>(c,
-        `UPDATE sessions SET started_at=now(),
-           expires_at = LEAST(expires_at, now() + make_interval(secs => base_seconds + COALESCE((SELECT SUM(added_seconds) FROM message_extensions WHERE session_id=$1), 0)::int)),
-           updated_at=now() WHERE id=$1 RETURNING *`, [s.id]);
-      return sessionView(u!);
-    }
+    // World turns start by themselves at their scheduled time (owner decision 16 Dec), so there is nothing to start.
+    if (s.session_type === 'world') return sessionView(await settleExpiry(c, s));
     if (s.session_type !== 'personal') throw bad('wrong_type', 'This is not a Personal Messages session.');
     if (s.status === 'active') return sessionView(await settleExpiry(c, s));
     if (s.status !== 'ready') throw conflict('session_closed', 'This session has already ended.');

@@ -51,7 +51,9 @@ async function main() {
   assert.ok(!t0.body.categories.includes('Christmas Wishes'));
   await setSetting('christmas_queue_opens_at', new Date(now - 1000).toISOString());
   await setSetting('grace_period_seconds', 4);
-  await setSetting('world_session_seconds', 6);
+  await setSetting('world_session_seconds', 4);
+  await setSetting('world_prep_seconds', 3);
+  await setSetting('world_continuation_seconds', 4);
   await setSetting('world_extension_seconds', 10);
   await setSetting('personal_session_seconds', 30);
   await sleep(5500); // settings cache TTL
@@ -146,28 +148,39 @@ async function main() {
   ok('cannot enter out of turn or with another participant’s entry');
   const ws = await api('POST', `/api/world-queue/${wb.grantedQueueEntryId}/enter`, { ref: B });
   assert.equal(ws.body.status, 'active'); assert.equal(ws.body.type, 'world');
-  assert.equal(ws.body.startedAt, null);
-  assert.ok(Date.parse(ws.body.expiresAt) - Date.now() > 60_000); // get-ready time + writing time
-  const wst = await api('POST', `/api/sessions/${ws.body.id}/start`, { ref: B });
-  assert.ok(wst.body.startedAt);
-  const left = Date.parse(wst.body.expiresAt) - Date.now();
-  assert.ok(left > 3000 && left <= 6500, `writing time ${left}`);
-  const wst2 = await api('POST', `/api/sessions/${ws.body.id}/start`, { ref: B });
-  assert.equal(wst2.body.expiresAt, wst.body.expiresAt);
-  ok('world writing timer starts at the first tap on the message box, not on entering');
+  const turnStart = Date.parse(ws.body.startedAt);
+  assert.ok(turnStart > Date.now(), 'turn starts after the get-ready time');
+  assert.equal(Date.parse(ws.body.expiresAt) - turnStart, 8000); // shared + private
+  assert.equal(Date.parse(qb.turnStartsAt), turnStart);
+  const tooEarly = await api('POST', '/api/world-messages', { ref: B, body: { sessionId: ws.body.id, message: 'Too early.', category: 'Christmas Wishes', publicConsent: false } });
+  assert.equal(tooEarly.status, 409); assert.equal(tooEarly.body.error?.code ?? tooEarly.body.code, 'not_started');
+  ok('admitted early with a get-ready countdown; message box locked until the turn starts');
+  await sleep(turnStart - Date.now() + 700);
+  qb = (await api('GET', `/api/world-queue/${wb.grantedQueueEntryId}`, { ref: B })).body;
+  qc = (await api('GET', `/api/world-queue/${wc.grantedQueueEntryId}`, { ref: C })).body;
+  assert.equal(qb.status, 'writing');
+  assert.equal(qc.status, 'called');
+  assert.equal(Date.parse(qc.turnStartsAt), Date.parse(qb.sharedEndsAt));
+  ok('turn starts by itself; the next writer is admitted to get ready at the same moment');
   const wmsg = await api('POST', '/api/world-messages', { ref: B, body: { sessionId: ws.body.id, message: 'Peace to everyone reading this.', category: 'Christmas Wishes', publicConsent: true, displayName: 'B', country: 'Kenya', countryConsent: true } });
   assert.equal(wmsg.body.moderationStatus, 'pending');
   ok('world writer submits a consented message into moderation');
+  await sleep(Date.parse(qb.sharedEndsAt) - Date.now() + 700);
+  qb = (await api('GET', `/api/world-queue/${wb.grantedQueueEntryId}`, { ref: B })).body;
+  qc = (await api('GET', `/api/world-queue/${wc.grantedQueueEntryId}`, { ref: C })).body;
+  assert.equal(qb.status, 'completed'); assert.equal(qc.status, 'writing');
+  const priv = await api('GET', `/api/sessions/${ws.body.id}`, { ref: B });
+  assert.equal(priv.body.status, 'active');
+  ok('after the shared minute the queue moves on while the writer keeps a private minute');
   const wext = await pay(B, 'world_extension', { sessionId: ws.body.id });
   assert.equal(wext.status, 'completed');
   await api('POST', `/api/world-queue/${wb.grantedQueueEntryId}/finish`, { ref: B });
-  qc = (await api('GET', `/api/world-queue/${wc.grantedQueueEntryId}`, { ref: C })).body;
-  assert.equal(qc.status, 'called');
-  ok('finishing advances the queue');
-  await sleep(6500);
+  assert.equal((await api('GET', `/api/sessions/${ws.body.id}`, { ref: B })).body.status, 'finished');
+  await sleep(Date.parse(qc.sharedEndsAt) - Date.now() + 2500);
   qc = (await api('GET', `/api/world-queue/${wc.grantedQueueEntryId}`, { ref: C })).body;
   assert.equal(qc.status, 'skipped');
-  ok('grace period expiry skips the participant');
+  assert.equal((await api('POST', `/api/world-queue/${wc.grantedQueueEntryId}/enter`, { ref: C })).status, 409);
+  ok('a writer who never enters is skipped when their turn ends');
 
   const ret = await pay(B, 'world_entry');
   assert.equal(ret.purpose, 'world_return'); assert.equal(ret.amountMinor, 1000);
@@ -183,7 +196,7 @@ async function main() {
   const perSeg = {};
   for (const r of rows) perSeg[r.segment_id] = (perSeg[r.segment_id] ?? 0) + 1;
   assert.ok(Object.values(perSeg).every((n) => n <= 30));
-  const active = (await db.query("SELECT segment_id, COUNT(*)::int n FROM world_queue_entries WHERE status IN ('called','writing') GROUP BY 1")).rows;
+  const active = (await db.query("SELECT segment_id, status, COUNT(*)::int n FROM world_queue_entries WHERE status IN ('called','writing') GROUP BY 1, 2")).rows;
   assert.ok(active.every((r) => r.n === 1));
   ok(`70 concurrent joins: unique numbers, ${Object.keys(perSeg).length} segments of ≤30, one active per segment`);
 

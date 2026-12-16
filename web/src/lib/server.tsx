@@ -17,6 +17,7 @@ export interface PublicSettings {
   segmentCapacity: number;
   worldSessionSeconds: number;
   worldPrepSeconds?: number;
+  worldContinuationSeconds?: number;
   worldExtensionSeconds: number;
   personalSessionSeconds: number;
   personalExtensionSeconds: number;

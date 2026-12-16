@@ -9,7 +9,7 @@ interface Status {
   entryId: string; queueNumber: number; segmentNumber: number; segmentStatus: string; positionInSegment: number;
   status: 'waiting' | 'called' | 'writing' | 'completed' | 'skipped' | 'cancelled';
   displayStatus: string; peopleAhead: number; estimatedWaitSeconds: number;
-  graceExpiresAt: string | null;
+  graceExpiresAt: string | null; turnStartsAt: string | null; sharedEndsAt: string | null;
   session: { id: string; status: string; startedAt: string; expiresAt: string; extensionHoldUntil: string | null } | null;
 }
 
@@ -43,7 +43,7 @@ export function QueueRoom() {
       setSt(s); setError('');
       if (s.displayStatus !== lastStatus.current) {
         if (s.displayStatus === 'almost' && lastStatus.current === 'waiting') notify('Almost your turn', `Queue number ${s.queueNumber}: get ready.`);
-        if (s.status === 'called') notify('Your writing room is ready', 'Enter now before your grace period ends.');
+        if (s.status === 'called') notify('Your writing room is open', 'Enter now: your turn starts in one minute.');
         lastStatus.current = s.displayStatus;
       }
     } catch (e) {
@@ -72,8 +72,12 @@ export function QueueRoom() {
   }
 
   const graceLeft = st.graceExpiresAt ? Math.max(0, (Date.parse(st.graceExpiresAt) - now) / 1000) : 0;
+  const turnLeft = st.turnStartsAt ? Math.max(0, (Date.parse(st.turnStartsAt) - now) / 1000) : 0;
 
-  if (st.status === 'writing' && st.session) {
+  // In the room: getting ready (called), shared minute (writing), or private minute (completed, session still running).
+  const inRoom = !!st.session && (st.status === 'called' || st.status === 'writing' ||
+    (st.status === 'completed' && st.session.status === 'active' && Date.parse(st.session.expiresAt) > now - 5000));
+  if (inRoom) {
     return <WorldWritingRoom status={st} reload={load} />;
   }
 
@@ -102,10 +106,19 @@ export function QueueRoom() {
 
           {st.status === 'called' && (
             <div className="stack">
-              <h2 style={{ margin: 0 }}>It’s your turn</h2>
-              <p>Enter your writing room within <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatClock(graceLeft)}</strong>, or your turn will be skipped.</p>
+              {turnLeft > 0 ? (
+                <>
+                  <h2 style={{ margin: 0 }}>Your turn starts in <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatClock(turnLeft)}</span></h2>
+                  <p>Enter now to get ready. Choose your category and options while the countdown runs; the message box opens the moment your turn starts.</p>
+                </>
+              ) : (
+                <>
+                  <h2 style={{ margin: 0 }}>Your turn has started</h2>
+                  <p>Enter now. Your time is already running: <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatClock(graceLeft)}</strong> left before your turn is skipped.</p>
+                </>
+              )}
               <button className="btn block" onClick={enter} disabled={busy}>{busy ? 'Opening…' : 'Enter your writing room'}</button>
-              <p className="small muted">Your {settings?.worldSessionSeconds ?? 60}-second writing timer starts when you tap the message box.</p>
+              <p className="small muted">You get {Math.round(((settings?.worldSessionSeconds ?? 60) + (settings?.worldContinuationSeconds ?? 60)) / 60)} minutes to write: {settings?.worldSessionSeconds ?? 60} seconds in the shared World Queue, then {settings?.worldContinuationSeconds ?? 60} private seconds to finish.</p>
             </div>
           )}
 
@@ -122,7 +135,7 @@ export function QueueRoom() {
           {st.status === 'skipped' && (
             <div className="stack">
               <h2 style={{ margin: 0 }}>Your turn was skipped</h2>
-              <p className="muted">You were called but did not enter the writing room before the grace period ended, so the queue moved on.</p>
+              <p className="muted">You were called but did not enter the writing room before your turn ended, so the queue moved on.</p>
               <Link className="btn" to="/begin?choose=world">Join the queue again</Link>
             </div>
           )}
@@ -171,26 +184,21 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
   const holding = !!session.extensionHoldUntil && Date.parse(session.extensionHoldUntil) > Date.now();
   const timeUp = remaining <= 0;
   const words = countWords(message);
-  const base = settings?.worldSessionSeconds ?? 60;
-  // Before the first tap on the message box the writer is "getting ready"; the writing time follows on by itself after that.
-  const prepEndsAt = new Date(Date.parse(session.expiresAt) - base * 1000).toISOString();
-  const prepLeft = useRemaining(prepEndsAt);
-  const started = !!session.startedAt || prepLeft <= 0;
-  const total = session.startedAt ? Math.max(base, (Date.parse(session.expiresAt) - Date.parse(session.startedAt)) / 1000) : started ? base : (settings?.worldPrepSeconds ?? 120);
-  const starting = useRef(false);
-  // The writing timer starts the first time the writer taps the message box (owner decision 16 Dec).
-  const startWriting = async () => {
-    if (session.startedAt || starting.current) return;
-    starting.current = true;
-    try { await api('POST', `/api/sessions/${session.id}/start`); await reload(); } catch { /* status reload shows truth */ }
-    finally { starting.current = false; }
-  };
+  const prepSeconds = settings?.worldPrepSeconds ?? 60;
+  // Owner decision 16 Dec: the writer is admitted a minute early with a get-ready countdown (message box locked);
+  // their 2 minutes then start by themselves: the shared queue minute, then a private continuation minute.
+  const prepLeft = useRemaining(session.startedAt);
+  const started = prepLeft <= 0;
+  const total = Math.max(1, (Date.parse(session.expiresAt) - Date.parse(session.startedAt)) / 1000);
+  const sharedLeft = useRemaining(status.sharedEndsAt);
+  const autoSent = useRef(false);
 
   useEffect(() => { localStorage.setItem(DRAFT(session.id), message); }, [message, session.id]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setError('');
+    if (!started) return setError('Your writing time has not started yet.');
     if (words === 0) return setError('Write your message first.');
     if (words > limit) return setError(`Your message is ${words} words. The limit is ${limit}.`);
     setBusy(true);
@@ -206,6 +214,15 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
     } finally { setBusy(false); }
   };
 
+  // When time runs out, whatever has been written is sent automatically (owner decision 16 Dec).
+  useEffect(() => {
+    if (!started || submitted || busy || holding || autoSent.current) return;
+    if (remaining > 0 && remaining <= 2 && words > 0 && words <= limit) {
+      autoSent.current = true;
+      submit();
+    }
+  }, [remaining, started, submitted, busy, holding, words, limit]);
+
   const finish = async () => {
     setBusy(true);
     try { await api('POST', `/api/world-queue/${status.entryId}/finish`); } catch { /* status reload shows truth */ }
@@ -217,7 +234,7 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
       <div className="narrow stack">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div><p className="eyebrow">World Queue · Number {status.queueNumber}</p><h2 style={{ margin: 0 }}>Speak to the world</h2></div>
-          <SessionTimer expiresAt={started ? session.expiresAt : prepEndsAt} totalSeconds={total} label={started ? 'Time left' : 'Time to get ready'} />
+          <SessionTimer expiresAt={started ? session.expiresAt : session.startedAt} totalSeconds={started ? total : prepSeconds} label={started ? 'Time left' : 'Your turn starts in'} />
         </div>
 
         {submitted ? (
@@ -245,17 +262,19 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
                   <label className="check" style={{ marginTop: '0.5rem' }}><input type="checkbox" checked={countryConsent} onChange={(e) => setCountryConsent(e.target.checked)} /><span>Show my country</span></label></div>
               </div>
             )}
-            {!started && <p className="notice" role="status">Choose your category and options first. Your {settings?.worldSessionSeconds ?? 60}-second writing timer starts when you tap the message box (or by itself when the get-ready time runs out).</p>}
+            {!started && <p className="notice" role="status">Get ready: choose your category and options now. The message box opens when the countdown reaches zero, and your 2 minutes start straight away.</p>}
+            {started && !timeUp && sharedLeft > 0 && <p className="small muted" role="status">The world is listening. Your shared minute ends in {formatClock(sharedLeft)}, then you keep a private minute to finish.</p>}
+            {started && !timeUp && sharedLeft <= 0 && <p className="small muted" role="status">Your private minute: the queue has moved on, so take your time to finish. Your message is sent automatically when time runs out.</p>}
             <div className="field">
               <label htmlFor="wm">Your message to the world</label>
-              <textarea id="wm" value={message} onFocus={startWriting} onChange={(e) => setMessage(e.target.value)} disabled={timeUp && !holding} aria-describedby="wwc" style={{ fontFamily: 'var(--serif)', fontSize: '1.25rem' }} />
+              <textarea id="wm" value={message} onChange={(e) => setMessage(e.target.value)} disabled={!started || (timeUp && !holding)} placeholder={started ? '' : 'Opens when your turn starts…'} aria-describedby="wwc" style={{ fontFamily: 'var(--serif)', fontSize: '1.25rem' }} />
               <div id="wwc" className={`wordcount ${words > limit ? 'over' : ''}`} aria-live="polite">{words} / {limit} words</div>
             </div>
             {error && <p className="alert" role="alert">{error}</p>}
             {timeUp && holding && <p className="notice" role="status">Your time is paused while your extension payment is confirmed.</p>}
             {timeUp && !holding && <p className="alert" role="alert">Your writing time has ended.</p>}
             <div className="row">
-              <button className="btn" type="submit" disabled={busy || (timeUp && !holding) || words > limit}>{busy ? 'Sending…' : 'Send to the world'}</button>
+              <button className="btn" type="submit" disabled={busy || !started || (timeUp && !holding) || words > limit}>{busy ? 'Sending…' : 'Send to the world'}</button>
               {!timeUp && settings && (
                 <button className="btn ghost" type="button" onClick={() => setCheckout('world_extension')}>
                   +{Math.round(settings.worldExtensionSeconds / 60)} min for {kes(settings.prices.worldExtension)}

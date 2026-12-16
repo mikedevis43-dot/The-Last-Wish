@@ -31,8 +31,8 @@ export function HowItWorks() {
           <li>Pay KES 20 and receive a queue number in a segment of 30 people.</li>
           <li>Segments run at the same time. Inside each segment, one person writes at a time.</li>
           <li>Watch your position and estimated wait. We can notify you when you are almost up.</li>
-          <li>When you are called you have a short grace period to enter your writing room.</li>
-          <li>Write for 60 seconds, up to 100 words. Add 2 minutes for KES 10 whenever you need.</li>
+          <li>One minute before your turn, your writing room opens so you can get ready (choose a category and whether to publish).</li>
+          <li>When the countdown ends, your 2 minutes start by themselves: 1 minute in the shared queue, then 1 private minute to finish. Up to 100 words; whatever you have written is sent when time runs out. Add 2 minutes for KES 10 whenever you need.</li>
           <li>Choose whether your message may be published. Published messages are reviewed first.</li>
         </ol>
         <h2>Personal Messages</h2>
@@ -70,7 +70,7 @@ export function Terms() {
       <h2>Payments</h2>
       <p>Payments are processed by {PAYMENT_PROVIDER_NAME}. A session, queue number, extension or switch is only granted after {PAYMENT_PROVIDER_NAME} confirms your payment to us. Unused time is not refunded or transferred, including when you switch experiences. If a confirmed payment cannot be applied (for example, an extension confirmed after your session ended), contact us with your payment reference.</p>
       <h2>Queue</h2>
-      <p>Queue numbers are allocated in order by our server. Waiting times are estimates. If you do not enter your writing room within the grace period after being called, your turn is skipped.</p>
+      <p>Queue numbers are allocated in order by our server. Waiting times are estimates. If you do not enter your writing room before your turn ends, your turn is skipped.</p>
       <h2>Your content</h2>
       <p>You are responsible for what you write. Do not write anything unlawful, threatening, hateful or harassing, or anything that shares another person’s private information. Public messages are reviewed and may be rejected or removed. Private messages are delivered to the contact you provide; make sure it is correct.</p>
       <h2>Delivery</h2>

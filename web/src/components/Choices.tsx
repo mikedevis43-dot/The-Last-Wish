@@ -10,7 +10,7 @@ export function Choices({ onChoose }: { onChoose?: (k: 'world' | 'personal') => 
   const cards = [
     {
       key: 'world' as const, name: 'World Queue', tagline: 'Your words to the world.',
-      facts: [['Entry', p ? kes(p.worldEntry) : 'KES 20'], ['Writing time', `${settings?.worldSessionSeconds ?? 60} seconds`], ['Limit', `${settings?.wordLimit ?? 100} words`], ['Extension', `${p ? kes(p.worldExtension) : 'KES 10'} for ${Math.round((settings?.worldExtensionSeconds ?? 120) / 60)} min`]],
+      facts: [['Entry', p ? kes(p.worldEntry) : 'KES 20'], ['Writing time', `${Math.round(((settings?.worldSessionSeconds ?? 60) + (settings?.worldContinuationSeconds ?? 60)) / 60)} minutes`], ['Limit', `${settings?.wordLimit ?? 100} words`], ['Extension', `${p ? kes(p.worldExtension) : 'KES 10'} for ${Math.round((settings?.worldExtensionSeconds ?? 120) / 60)} min`]],
     },
     {
       key: 'personal' as const, name: 'Personal Messages', tagline: xmas.visible ? 'Your words to someone special, for Christmas or New Year.' : 'Your words to someone special.',

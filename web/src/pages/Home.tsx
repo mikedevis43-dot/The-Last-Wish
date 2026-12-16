@@ -62,7 +62,7 @@ export function Home() {
                 <li>Join a shared queue and get your number.</li>
                 <li>Wait for your turn. Each segment of 30 people writes one at a time.</li>
                 <li>When you are called, enter your writing room.</li>
-                <li>Write your message to the world: 60 seconds, 100 words.</li>
+                <li>Get ready for a minute, then write your message to the world: 2 minutes, 100 words.</li>
                 <li>Extend your time if you need to.</li>
                 {xmas.visible && <li>On 25 and 26 December, choose Christmas Wishes to send the world a Christmas message.</li>}
               </ol>
