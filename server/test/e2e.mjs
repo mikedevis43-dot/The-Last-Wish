@@ -83,6 +83,8 @@ async function main() {
 
   console.log('personal messages');
   const sid = p1.grantedSessionId;
+  const pre = await api('GET', `/api/sessions/${sid}`, { ref: A });
+  assert.equal(pre.body.status, 'ready'); assert.equal(pre.body.expiresAt, null);
   const st = await api('POST', `/api/sessions/${sid}/start`, { ref: A });
   assert.equal(st.body.status, 'active');
   const exp1 = st.body.expiresAt;
@@ -144,6 +146,15 @@ async function main() {
   ok('cannot enter out of turn or with another participant’s entry');
   const ws = await api('POST', `/api/world-queue/${wb.grantedQueueEntryId}/enter`, { ref: B });
   assert.equal(ws.body.status, 'active'); assert.equal(ws.body.type, 'world');
+  assert.equal(ws.body.startedAt, null);
+  assert.ok(Date.parse(ws.body.expiresAt) - Date.now() > 60_000); // get-ready time + writing time
+  const wst = await api('POST', `/api/sessions/${ws.body.id}/start`, { ref: B });
+  assert.ok(wst.body.startedAt);
+  const left = Date.parse(wst.body.expiresAt) - Date.now();
+  assert.ok(left > 3000 && left <= 6500, `writing time ${left}`);
+  const wst2 = await api('POST', `/api/sessions/${ws.body.id}/start`, { ref: B });
+  assert.equal(wst2.body.expiresAt, wst.body.expiresAt);
+  ok('world writing timer starts at the first tap on the message box, not on entering');
   const wmsg = await api('POST', '/api/world-messages', { ref: B, body: { sessionId: ws.body.id, message: 'Peace to everyone reading this.', category: 'Christmas Wishes', publicConsent: true, displayName: 'B', country: 'Kenya', countryConsent: true } });
   assert.equal(wmsg.body.moderationStatus, 'pending');
   ok('world writer submits a consented message into moderation');

@@ -57,10 +57,22 @@ export async function getSession(sessionId: string, participantId: string) {
   return sessionView(await settleExpiry(pool, s));
 }
 
-/** A paid personal session starts its timer when the participant opens the room, not at payment time. */
+/**
+ * Starts the writing timer when the participant first taps the message box (owner decision 16 Dec),
+ * not when they open the room or fill in names and contacts. Idempotent.
+ */
 export async function startPersonalSession(sessionId: string, participantId: string) {
   return tx(async (c) => {
     const s = await sessionForParticipant(c, sessionId, participantId, true);
+    if (s.session_type === 'world') {
+      if (s.status !== 'active' || s.started_at) return sessionView(s);
+      if (!isLive(s)) throw conflict('session_ended', 'Your time to get ready has ended.');
+      const u = await one<Session>(c,
+        `UPDATE sessions SET started_at=now(),
+           expires_at = LEAST(expires_at, now() + make_interval(secs => base_seconds + COALESCE((SELECT SUM(added_seconds) FROM message_extensions WHERE session_id=$1), 0)::int)),
+           updated_at=now() WHERE id=$1 RETURNING *`, [s.id]);
+      return sessionView(u!);
+    }
     if (s.session_type !== 'personal') throw bad('wrong_type', 'This is not a Personal Messages session.');
     if (s.status === 'active') return sessionView(await settleExpiry(c, s));
     if (s.status !== 'ready') throw conflict('session_closed', 'This session has already ended.');

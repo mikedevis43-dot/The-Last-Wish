@@ -105,7 +105,7 @@ export function QueueRoom() {
               <h2 style={{ margin: 0 }}>It’s your turn</h2>
               <p>Enter your writing room within <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{formatClock(graceLeft)}</strong>, or your turn will be skipped.</p>
               <button className="btn block" onClick={enter} disabled={busy}>{busy ? 'Opening…' : 'Enter your writing room'}</button>
-              <p className="small muted">Your {settings?.worldSessionSeconds ?? 60}-second timer starts when you enter.</p>
+              <p className="small muted">Your {settings?.worldSessionSeconds ?? 60}-second writing timer starts when you tap the message box.</p>
             </div>
           )}
 
@@ -171,7 +171,20 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
   const holding = !!session.extensionHoldUntil && Date.parse(session.extensionHoldUntil) > Date.now();
   const timeUp = remaining <= 0;
   const words = countWords(message);
-  const total = Math.max(settings?.worldSessionSeconds ?? 60, (Date.parse(session.expiresAt) - Date.parse(session.startedAt)) / 1000);
+  const base = settings?.worldSessionSeconds ?? 60;
+  // Before the first tap on the message box the writer is "getting ready"; the writing time follows on by itself after that.
+  const prepEndsAt = new Date(Date.parse(session.expiresAt) - base * 1000).toISOString();
+  const prepLeft = useRemaining(prepEndsAt);
+  const started = !!session.startedAt || prepLeft <= 0;
+  const total = session.startedAt ? Math.max(base, (Date.parse(session.expiresAt) - Date.parse(session.startedAt)) / 1000) : started ? base : (settings?.worldPrepSeconds ?? 120);
+  const starting = useRef(false);
+  // The writing timer starts the first time the writer taps the message box (owner decision 16 Dec).
+  const startWriting = async () => {
+    if (session.startedAt || starting.current) return;
+    starting.current = true;
+    try { await api('POST', `/api/sessions/${session.id}/start`); await reload(); } catch { /* status reload shows truth */ }
+    finally { starting.current = false; }
+  };
 
   useEffect(() => { localStorage.setItem(DRAFT(session.id), message); }, [message, session.id]);
 
@@ -204,7 +217,7 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
       <div className="narrow stack">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div><p className="eyebrow">World Queue · Number {status.queueNumber}</p><h2 style={{ margin: 0 }}>Speak to the world</h2></div>
-          <SessionTimer expiresAt={session.expiresAt} totalSeconds={total} />
+          <SessionTimer expiresAt={started ? session.expiresAt : prepEndsAt} totalSeconds={total} label={started ? 'Time left' : 'Time to get ready'} />
         </div>
 
         {submitted ? (
@@ -217,11 +230,6 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
           </div>
         ) : (
           <form className="card stack" onSubmit={submit} noValidate>
-            <div className="field">
-              <label htmlFor="wm">Your message to the world</label>
-              <textarea id="wm" value={message} onChange={(e) => setMessage(e.target.value)} disabled={timeUp && !holding} aria-describedby="wwc" style={{ fontFamily: 'var(--serif)', fontSize: '1.25rem' }} />
-              <div id="wwc" className={`wordcount ${words > limit ? 'over' : ''}`} aria-live="polite">{words} / {limit} words</div>
-            </div>
             <div className="field">
               <label htmlFor="cat">Category</label>
               <select id="cat" value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -237,6 +245,12 @@ function WorldWritingRoom({ status, reload }: { status: Status; reload: () => Pr
                   <label className="check" style={{ marginTop: '0.5rem' }}><input type="checkbox" checked={countryConsent} onChange={(e) => setCountryConsent(e.target.checked)} /><span>Show my country</span></label></div>
               </div>
             )}
+            {!started && <p className="notice" role="status">Choose your category and options first. Your {settings?.worldSessionSeconds ?? 60}-second writing timer starts when you tap the message box (or by itself when the get-ready time runs out).</p>}
+            <div className="field">
+              <label htmlFor="wm">Your message to the world</label>
+              <textarea id="wm" value={message} onFocus={startWriting} onChange={(e) => setMessage(e.target.value)} disabled={timeUp && !holding} aria-describedby="wwc" style={{ fontFamily: 'var(--serif)', fontSize: '1.25rem' }} />
+              <div id="wwc" className={`wordcount ${words > limit ? 'over' : ''}`} aria-live="polite">{words} / {limit} words</div>
+            </div>
             {error && <p className="alert" role="alert">{error}</p>}
             {timeUp && holding && <p className="notice" role="status">Your time is paused while your extension payment is confirmed.</p>}
             {timeUp && !holding && <p className="alert" role="alert">Your writing time has ended.</p>}

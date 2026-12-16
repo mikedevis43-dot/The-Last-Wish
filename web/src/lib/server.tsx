@@ -16,6 +16,7 @@ export interface PublicSettings {
   gracePeriodSeconds: number;
   segmentCapacity: number;
   worldSessionSeconds: number;
+  worldPrepSeconds?: number;
   worldExtensionSeconds: number;
   personalSessionSeconds: number;
   personalExtensionSeconds: number;

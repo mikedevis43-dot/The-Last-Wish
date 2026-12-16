@@ -9,12 +9,13 @@ type Phase = 'closed' | 'opening' | 'open' | 'saving' | 'sealing' | 'sealed';
 interface Props {
   sessionId: string;
   disabled: boolean; // session not live
+  onMessageFocus?: () => void; // the writing timer starts when the message box is first tapped
   onSaved: (m: { messageId: string; recipientName: string; scheduledDispatchAt: string; whatsappUrl?: string | null }) => void;
 }
 
 const DRAFT_KEY = (sid: string) => `lw.draft.personal.${sid}`;
 
-export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
+export function GoldenEnvelope({ sessionId, disabled, onSaved, onMessageFocus }: Props) {
   const { settings } = useServer();
   const xmas = useChristmas(5000);
   const christmasOpen = xmas.personalOpen;
@@ -138,7 +139,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
           )}
           <div className="field">
             <label htmlFor="msg">Your message</label>
-            <textarea id="msg" value={message} onChange={(e) => setMessage(e.target.value)} aria-describedby="wc" required />
+            <textarea id="msg" value={message} onFocus={onMessageFocus} onChange={(e) => setMessage(e.target.value)} aria-describedby="wc" required />
             <div id="wc" className={`wordcount ${words > limit ? 'over' : ''}`} aria-live="polite">{words} / {limit} words</div>
           </div>
           <div className="field">

@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS = {
   grace_period_seconds: 120,
   segment_capacity: 30,
   world_session_seconds: 60,
+  // Time a called World Queue writer gets to fill in details before the writing timer starts by itself (owner decision 16 Dec).
+  world_prep_seconds: 120,
   world_extension_seconds: 120,
   personal_session_seconds: 300,
   personal_extension_seconds: 180,
@@ -114,6 +116,7 @@ export function publicSettings(s: Settings) {
     gracePeriodSeconds: s.grace_period_seconds,
     segmentCapacity: s.segment_capacity,
     worldSessionSeconds: s.world_session_seconds,
+    worldPrepSeconds: s.world_prep_seconds,
     worldExtensionSeconds: s.world_extension_seconds,
     personalSessionSeconds: s.personal_session_seconds,
     personalExtensionSeconds: s.personal_extension_seconds,

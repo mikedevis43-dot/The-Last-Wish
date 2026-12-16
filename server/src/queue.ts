@@ -169,9 +169,12 @@ export async function enterRoom(entryId: string, participantId: string) {
     }
     const s = await getSettings(c);
     const sess = await one(c,
+      // The writing timer starts when the writer first taps the message box (sessions/:id/start).
+      // Until then they get world_prep_seconds to fill in details; if they never tap it, the writing time
+      // follows on by itself, so the queue never stalls.
       `INSERT INTO sessions(participant_id, session_type, status, base_seconds, started_at, expires_at, queue_entry_id, source_payment_id)
-       VALUES ($1,'world','active',$2::int, now(), now() + make_interval(secs => $2::int), $3, $4) RETURNING id`,
-      [participantId, s.world_session_seconds, e.id, e.payment_id]);
+       VALUES ($1,'world','active',$2::int, NULL, now() + make_interval(secs => $2::int + $3::int), $4, $5) RETURNING id`,
+      [participantId, s.world_session_seconds, s.world_prep_seconds, e.id, e.payment_id]);
     await c.query("UPDATE world_queue_entries SET status='writing', entered_at=now(), session_id=$2 WHERE id=$1", [e.id, sess.id]);
     return sess.id as string;
   });

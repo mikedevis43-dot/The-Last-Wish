@@ -50,18 +50,19 @@ export function PersonalRoom() {
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div><p className="eyebrow">Personal Messages · Private room</p><h2 style={{ margin: 0 }}>Your golden envelope</h2></div>
           {sess.status === 'active' && <SessionTimer expiresAt={sess.expiresAt} totalSeconds={total} />}
+          {sess.status === 'ready' && <p className="small muted" style={{ margin: 0, maxWidth: 220, textAlign: 'right' }}>Your {Math.round(sess.baseSeconds / 60)}-minute timer starts when you tap the message box.</p>}
         </div>
 
         {sess.status === 'ready' && (
-          <div className="card stack center">
-            <p>Your payment is confirmed. When you begin, you will have <strong>{Math.round(sess.baseSeconds / 60)} minutes</strong> to write as many private messages as you like.</p>
-            <button className="btn" onClick={begin} disabled={busy}>{busy ? 'Opening…' : 'Begin. Start my timer'}</button>
-          </div>
+          <p className="notice">Your payment is confirmed. Open the envelope and fill in who it is for. Your <strong>{Math.round(sess.baseSeconds / 60)} minutes</strong> only start when you tap the message box, and then you can write as many private messages as you like.</p>
         )}
+        {error && <p className="alert" role="alert">{error}</p>}
 
-        {sess.status === 'active' && (
+        {(sess.status === 'active' || sess.status === 'ready') && (
           <>
-            <GoldenEnvelope sessionId={sess.id} disabled={!live} onSaved={(m) => setSaved((s) => [m, ...s])} />
+            <GoldenEnvelope sessionId={sess.id} disabled={sess.status === 'active' ? !live : busy}
+              onMessageFocus={sess.status === 'ready' && !busy ? begin : undefined}
+              onSaved={(m) => setSaved((s) => [m, ...s])} />
             {holding && remaining <= 0 && <p className="notice" role="status">Your time is held while your extension payment is confirmed.</p>}
             {live && settings && (
               <div className="row" style={{ justifyContent: 'center' }}>
