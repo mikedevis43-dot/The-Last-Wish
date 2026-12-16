@@ -67,7 +67,10 @@ export async function runDispatchBatch(): Promise<number> {
     const m = await one(pool, 'SELECT * FROM personal_messages WHERE id=$1', [job.message_id]);
     await pool.query("UPDATE personal_messages SET dispatch_status='processing', updated_at=now() WHERE id=$1", [m.id]);
     try {
-      const contact = decrypt(m.recipient_contact_enc);
+      const phoneOrLegacy = decrypt(m.recipient_contact_enc);
+      const contact = job.channel === 'email'
+        ? (m.recipient_email_enc ? decrypt(m.recipient_email_enc) : phoneOrLegacy) // legacy rows stored the email as the contact
+        : phoneOrLegacy;
       const name = decrypt(m.recipient_name_enc);
       const sender = m.sender_name_enc ? decrypt(m.sender_name_enc) : null;
       const link = `${config.appUrl}/open/${decrypt(m.open_token_enc)}`;

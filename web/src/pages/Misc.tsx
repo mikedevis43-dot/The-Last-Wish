@@ -123,12 +123,12 @@ export function MyMessages() {
               {items.map((m) => (
                 <li key={m.id}>
                   <span>To {m.recipientName} <span className="muted small">({m.contactType})</span></span>
-                  <span>{m.whatsappUrl && m.dispatchStatus === 'scheduled' ? 'Opens at midnight' : m.contactType === 'whatsapp' && m.dispatchStatus === 'sent_to_provider' ? 'Unlocked' : (label[m.dispatchStatus] ?? m.dispatchStatus)}{m.opened ? ' · Opened' : ''}<br /><span className="small muted">{formatNairobi(m.sentAt ?? m.scheduledDispatchAt)}</span>
-                    {m.whatsappUrl && <><br /><a href={m.whatsappUrl} target="_blank" rel="noopener noreferrer">Send teaser on WhatsApp</a></>}</span>
+                  <span>{label[m.dispatchStatus] ?? m.dispatchStatus}{m.opened ? ' · Opened' : ''}<br /><span className="small muted">{formatNairobi(m.sentAt ?? m.scheduledDispatchAt)}</span>
+                    </span>
                 </li>
               ))}
             </ul>
-            <p className="small muted">“Sent to provider” means our email provider accepted it. Final delivery depends on email networks. The WhatsApp teaser is sent by you and shows a sealed envelope until midnight.</p>
+            <p className="small muted">“Sent to provider” means our SMS or email provider accepted it. Final delivery depends on phone and email networks.</p>
           </div>
         )}
       </div>

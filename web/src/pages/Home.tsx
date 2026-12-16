@@ -72,7 +72,7 @@ export function Home() {
               <p className="muted" style={{ fontFamily: 'var(--serif)', fontStyle: 'italic', fontSize: '1.2rem' }}>Some words are meant for someone specific.</p>
               <ol className="steps">
                 <li>Enter your own private writing room. No queue.</li>
-                <li>Address a message to someone: their name and email, plus WhatsApp if you like.</li>
+                <li>Address a message to someone: their name and phone number (email optional). We text them the link, so it stays a secret from you to them.</li>
                 <li>Write inside a golden envelope.</li>
                 <li>Save as many messages as you like during your 5 minutes.</li>
                 <li>{xmas.visible ? 'Choose when it opens: Christmas (until 26 Dec) or midnight on New Year.' : 'Every envelope is sent at midnight on 1 January 2027.'}</li>

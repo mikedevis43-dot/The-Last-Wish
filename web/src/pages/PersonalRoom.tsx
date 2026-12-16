@@ -84,9 +84,9 @@ export function PersonalRoom() {
           <div className="card">
             <h3>Sealed envelopes</h3>
             <ul className="facts">
-              {saved.map((m) => <li key={m.messageId}><span>To {m.recipientName}</span><span>{m.whatsappUrl ? <a href={m.whatsappUrl} target="_blank" rel="noopener noreferrer">Send teaser on WhatsApp</a> : formatNairobi(m.scheduledDispatchAt, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}
+              {saved.map((m) => <li key={m.messageId}><span>To {m.recipientName}</span><span>{formatNairobi(m.scheduledDispatchAt, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}
             </ul>
-            <p className="small muted">Saved and scheduled. Emails go out from midnight and may take a little while. If you added a WhatsApp number, you can send them a sealed teaser now.</p>
+            <p className="small muted">Saved and scheduled. We text each recipient their link at opening time (and email it if you added one). Delivery can take a little while.</p>
           </div>
         )}
         {error && <p className="alert" role="alert">{error}</p>}

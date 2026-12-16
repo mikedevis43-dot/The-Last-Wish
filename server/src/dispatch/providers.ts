@@ -143,6 +143,8 @@ async function sendSmtp(transport: nodemailer.Transporter, label: string, to: st
 /** SMS via Africa's Talking. */
 export async function sendSms(to: string, message: string): Promise<SendResult> {
   if (config.sms.provider === 'console') {
+    // Never pretend a text went out on the live site: keep the job waiting until SMS is connected.
+    if (config.isProd) throw new Error('SMS is not connected yet (SMS_PROVIDER=console)');
     console.log(`[sms:console] to=${to}\n${message}`);
     return { providerReference: `console-sms-${Date.now()}` };
   }

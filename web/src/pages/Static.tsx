@@ -39,7 +39,7 @@ export function HowItWorks() {
         <p>For words meant for one person: a partner, a parent, a friend, a colleague.</p>
         <ol>
           <li>Pay KES 20 and enter your own private room. There is no queue.</li>
-          <li>Open the golden envelope and add the recipient’s name and email. Add their WhatsApp number too if you want to send them a sealed teaser.</li>
+          <li>Open the golden envelope and add the recipient’s name and phone number (email is optional). At opening time we text them the private link, so you never have to send it yourself.</li>
           <li>Write up to 100 words and press Send. The envelope only seals once your message is safely saved.</li>
           <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 10.</li>
           <li>{xmas.visible ? 'Choose when each envelope opens: Christmas (until 26 December) or midnight on 1 January 2027 (New Year), Nairobi time. At that moment we email a private link to open it.' : 'At midnight on 1 January 2027 (Nairobi time), every envelope is sent with a private link to open it.'}</li>
@@ -74,7 +74,7 @@ export function Terms() {
       <h2>Your content</h2>
       <p>You are responsible for what you write. Do not write anything unlawful, threatening, hateful or harassing, or anything that shares another person’s private information. Public messages are reviewed and may be rejected or removed. Private messages are delivered to the contact you provide; make sure it is correct.</p>
       <h2>Delivery</h2>
-      <p>Private messages are scheduled for 00:00 on 25 December 2026 or 00:00 on 1 January 2027, Africa/Nairobi time, as the sender chooses. Email providers may delay delivery, and we cannot guarantee delivery to every address. If you add a WhatsApp number, you can send a teaser link yourself, which stays sealed until that time.</p>
+      <p>Private messages are scheduled for 00:00 on 25 December 2026 or 00:00 on 1 January 2027, Africa/Nairobi time, as the sender chooses. We send the private link by SMS, and by email if one is given. SMS and email networks may delay delivery, and we cannot guarantee delivery to every number or address.</p>
       <h2>Contact</h2>
       <p>Questions: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
     </Page>
@@ -88,14 +88,14 @@ export function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li>An anonymous participant reference stored in your browser. No account, name or verification is required.</li>
-        <li>For private messages: the recipient’s name, their email address, an optional WhatsApp number, your message and an optional signature. These are encrypted when stored.</li>
+        <li>For private messages: the recipient’s name, their phone number, an optional email address, your message and an optional signature. These are encrypted when stored.</li>
         <li>For World Queue messages: your message, the category, and only if you choose, a display name and country.</li>
         <li>For payments: the amount, purpose, status and {PAYMENT_PROVIDER_NAME} references. The phone number or email you enter at checkout is passed to {PAYMENT_PROVIDER_NAME} for your receipt and is not stored by us.</li>
       </ul>
       <h2>How we use it</h2>
       <p>To run your session and the queue, to deliver your private messages at the new year, to publish World Queue messages you agreed to share after review, and to keep financial records.</p>
       <h2>Who sees it</h2>
-      <p>Private messages are only shown to the person who holds the private link (sent by email, or shared by you on WhatsApp as a teaser). They are never published. Operators can see delivery status for support, but not message content in their dashboards. We share data with our payment provider and our email provider (delivery) only as needed. WhatsApp links are sent by you from your own WhatsApp.</p>
+      <p>Private messages are only shown to the person who holds the private link (sent by SMS and, if given, by email). They are never published. Operators can see delivery status for support, but not message content in their dashboards. We share data with our payment provider and our SMS and email providers (delivery) only as needed.</p>
       <h2>Retention</h2>
       <p>Private messages are kept until delivered and then for a limited period so recipients can reopen them. Approved public messages stay in the archive. Payment records are kept as required by law.</p>
       <h2>Contact</h2>

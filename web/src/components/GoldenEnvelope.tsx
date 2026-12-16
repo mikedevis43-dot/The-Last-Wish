@@ -64,13 +64,13 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
     e.preventDefault();
     setError('');
     if (!recipientName.trim()) return setError('Enter the recipient’s name.');
-    if (!contact.trim()) return setError('Enter their email address.');
+    if (!contact.trim()) return setError('Enter their phone number. We text them the link at opening time.');
     if (words === 0) return setError('Write your message first.');
     if (words > limit) return setError(`Your message is ${words} words. The limit is ${limit}.`);
     setPhase('saving');
     try {
       const r = await api<any>('POST', '/api/personal-messages/save', {
-        sessionId, recipientName, contactType: 'email', contact, teaserWhatsapp: teaser.trim() || undefined, occasion: when, message, senderName: senderName || undefined, clientRequestId: requestId.current,
+        sessionId, recipientName, recipientPhone: contact, recipientEmail: teaser.trim() || undefined, occasion: when, message, senderName: senderName || undefined, clientRequestId: requestId.current,
       });
       // Only now, after the backend has confirmed the save, do we seal the envelope.
       localStorage.removeItem(DRAFT_KEY(sessionId));
@@ -117,15 +117,15 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
             <input id="rname" ref={nameRef} type="text" value={recipientName} maxLength={80} onChange={(e) => setRecipientName(e.target.value)} autoComplete="off" required />
           </div>
           <div className="field">
-            <label htmlFor="rcontact">Their email address</label>
-            <input id="rcontact" type="email" inputMode="email" placeholder="name@example.com" value={contact} maxLength={254}
-              onChange={(e) => setContact(e.target.value)} autoComplete="off" required />
+            <label htmlFor="rcontact">Their phone number</label>
+            <input id="rcontact" type="tel" inputMode="tel" placeholder="07XX XXX XXX" value={contact} maxLength={40}
+              onChange={(e) => setContact(e.target.value)} autoComplete="off" required aria-describedby="rcontact-help" />
+            <span id="rcontact-help" className="small" style={{ color: '#6b5a3a' }}>The Last Wish texts them the secret link when it opens. You never have to send it yourself.</span>
           </div>
           <div className="field">
-            <label htmlFor="rteaser">Their WhatsApp number (optional)</label>
-            <input id="rteaser" type="tel" inputMode="tel" placeholder="+254 7XX XXX XXX" value={teaser} maxLength={40}
-              onChange={(e) => setTeaser(e.target.value)} autoComplete="off" aria-describedby="rteaser-help" />
-            <span id="rteaser-help" className="small" style={{ color: '#6b5a3a' }}>Add it to send them a teaser on WhatsApp now: a sealed envelope with a countdown to midnight.</span>
+            <label htmlFor="rteaser">Their email (optional)</label>
+            <input id="rteaser" type="email" inputMode="email" placeholder="name@example.com" value={teaser} maxLength={254}
+              onChange={(e) => setTeaser(e.target.value)} autoComplete="off" />
           </div>
           {christmasOpen && (
             <div className="field">
@@ -150,7 +150,7 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
             {phase === 'saving' ? 'Sealing…' : 'Send'}
           </button>
           <p className="small" style={{ color: '#6b5a3a', marginTop: '0.8rem' }}>
-            {when === 'christmas' && !xmas.beforeChristmas ? 'Private. It is Christmas, so we email it right away. Delivery times depend on email networks.' : `Private. We email it at midnight on ${when === 'christmas' ? '25 December 2026' : '1 January 2027'} (Nairobi time). Delivery times depend on email networks.`}
+            {when === 'christmas' && !xmas.beforeChristmas ? 'Private. It is Christmas, so we text them the link right away (and email it if you added one).' : `Private. We text them the link at midnight on ${when === 'christmas' ? '25 December 2026' : '1 January 2027'} (Nairobi time), and email it too if you added an email.`}
           </p>
         </form>
       )}
@@ -160,12 +160,6 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved }: Props) {
           <p className="success" role="status">
             Sealed and saved for {recipientName}. Scheduled for {formatNairobi(saved.when)} (Nairobi time).
           </p>
-          {saved.whatsappUrl && (
-            <div className="stack center">
-              <a className="btn" href={saved.whatsappUrl} target="_blank" rel="noopener noreferrer">Send the teaser on WhatsApp</a>
-              <p className="small muted">{Date.parse(saved.when) > Date.now() + 60_000 ? <>WhatsApp opens with a teaser ready to send to {recipientName}: a sealed envelope that opens at midnight. The full message is also emailed to them at midnight.</> : <>WhatsApp opens with a message ready to send to {recipientName}, with the link to their wish. It is also on its way to their email.</>} You can find this button later in My messages.</p>
-            </div>
-          )}
           {phase === 'sealed' && !disabled && (
             <button className="btn" type="button" onClick={writeAnother}>Write a new message</button>
           )}
