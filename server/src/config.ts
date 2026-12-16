@@ -36,7 +36,11 @@ export const config = {
     from: process.env.EMAIL_FROM ?? 'The Last Wish <wishes@example.com>',
   },
   sms: {
-    provider: (process.env.SMS_PROVIDER ?? 'console') as 'africastalking' | 'console',
+    provider: (process.env.SMS_PROVIDER ?? 'console') as 'africastalking' | 'smsgate' | 'console',
+    // SMS Gateway for Android (sms-gate.app): an Android phone sends the texts for the site (owner decision 16 Dec).
+    gateUrl: process.env.SMSGATE_URL ?? 'https://api.sms-gate.app/3rdparty/v1/messages',
+    gateUser: process.env.SMSGATE_USERNAME ?? '',
+    gatePassword: process.env.SMSGATE_PASSWORD ?? '',
     atUsername: process.env.AT_USERNAME ?? 'sandbox',
     atApiKey: process.env.AT_API_KEY ?? '',
     atSenderId: process.env.AT_SENDER_ID ?? '',

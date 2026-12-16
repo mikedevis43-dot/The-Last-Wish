@@ -148,6 +148,7 @@ export async function sendSms(to: string, message: string): Promise<SendResult> 
     console.log(`[sms:console] to=${to}\n${message}`);
     return { providerReference: `console-sms-${Date.now()}` };
   }
+  if (config.sms.provider === 'smsgate') return sendViaPhoneGateway(to, message);
   const host = config.sms.atUsername === 'sandbox' ? 'https://api.sandbox.africastalking.com' : 'https://api.africastalking.com';
   const form = new URLSearchParams({ username: config.sms.atUsername, to, message });
   if (config.sms.atSenderId) form.set('from', config.sms.atSenderId);
@@ -165,4 +166,22 @@ export async function sendSms(to: string, message: string): Promise<SendResult> 
   if ([100, 101, 102].includes(r.statusCode)) return { providerReference: r.messageId ?? null };
   if (r.statusCode >= 401 && r.statusCode <= 409) throw new PermanentSendError(`Africa's Talking: ${r.status}`);
   throw new Error(`Africa's Talking: ${r.status}`);
+}
+
+/** SMS through the owner's Android phone running SMS Gateway for Android (cloud mode). */
+async function sendViaPhoneGateway(to: string, message: string): Promise<SendResult> {
+  if (!config.sms.gateUser || !config.sms.gatePassword) throw new Error('SMS gateway is not connected yet (SMSGATE_USERNAME/SMSGATE_PASSWORD)');
+  const auth = 'Basic ' + Buffer.from(`${config.sms.gateUser}:${config.sms.gatePassword}`).toString('base64');
+  const body = JSON.stringify({ textMessage: { text: message }, phoneNumbers: [to], ttl: 6 * 3600 });
+  const post = (url: string) => fetch(url, {
+    method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json', Accept: 'application/json' }, body, signal: AbortSignal.timeout(20000),
+  });
+  let res = await post(config.sms.gateUrl);
+  if (res.status === 404 && config.sms.gateUrl.endsWith('/messages')) res = await post(config.sms.gateUrl.replace(/\/messages$/, '/message'));
+  const json: any = await res.json().catch(() => ({}));
+  if (res.status === 429) throw new RateLimitedError('SMS gateway rate limit');
+  if (res.status === 401 || res.status === 403) throw new Error(`SMS gateway refused the login (${res.status})`);
+  if (res.status === 400) throw new PermanentSendError(`SMS gateway: ${json?.message ?? 'bad request'}`);
+  if (!res.ok) throw new Error(`SMS gateway ${res.status}`);
+  return { providerReference: json?.id ?? null };
 }
