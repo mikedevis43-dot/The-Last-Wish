@@ -41,15 +41,30 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
   const doneRef = useRef(false);
   const [amount, setAmount] = useState(amountMinor);
   const [quotedPurpose, setQuotedPurpose] = useState<string>(purpose);
+  const [adminFree, setAdminFree] = useState(false);
 
   // Always show the price the server will charge.
   useEffect(() => {
-    api<any>('GET', `/api/payments/quote?purpose=${purpose}`).then((q) => { setAmount(q.amountMinor); setQuotedPurpose(q.purpose); }).catch(() => {});
+    api<any>('GET', `/api/payments/quote?purpose=${purpose}`).then((q) => { setAmount(q.amountMinor); setQuotedPurpose(q.purpose); setAdminFree(!!q.adminFree); }).catch(() => {});
   }, [purpose]);
 
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (adminFree) {
+      // Signed-in admin: the server grants this free; no checkout window.
+      setStep('starting');
+      try {
+        const r = await api<any>('POST', '/api/payments/create', { purpose, sessionId, queueEntryId });
+        const p = await api<PaymentResult>('GET', `/api/payments/${r.paymentId}`);
+        if (p.status === 'completed' && p.entitlementStatus === 'granted') { doneRef.current = true; onDone(p); return; }
+        setStep('failed'); setError('The admin pass could not be applied. Please try again.');
+      } catch (err) {
+        setStep('details');
+        setError(err instanceof ApiError ? err.message : 'We could not start this.');
+      }
+      return;
+    }
     if (!phone.trim() && !email.trim()) return setError('Enter a phone number or email for your payment receipt.');
     localStorage.setItem(BILLING_KEY, JSON.stringify({ phone, email }));
     setStep('starting');
@@ -115,8 +130,9 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
           <form onSubmit={start} className="stack">
             <div className="notice">{explanation}</div>
             <ul className="facts">
-              <li><span>{quotedPurpose === 'world_return' ? 'Returning participant price' : 'Amount'}</span><span>{kes(amount)}</span></li>
+              <li><span>{adminFree ? 'Admin access' : quotedPurpose === 'world_return' ? 'Returning participant price' : 'Amount'}</span><span>{adminFree ? 'Free' : kes(amount)}</span></li>
             </ul>
+            {adminFree ? <p className="small muted">You are signed in as admin, so this is free and no payment is taken.</p> : <>
             <div className="field">
               <label htmlFor="co-phone">M-Pesa / phone number (for the receipt)</label>
               <input id="co-phone" type="tel" inputMode="tel" placeholder="07XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
@@ -126,9 +142,10 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
               <input id="co-email" type="email" inputMode="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </div>
             <p className="small muted">You will pay on {PROVIDER_NAME}’s secure page (M-Pesa or card). We do not store your phone number or email.</p>
+            </>}
             {error && <p className="alert" role="alert">{error}</p>}
             <div className="row">
-              <button className="btn" type="submit" disabled={step === 'starting'}>{step === 'starting' ? 'Starting…' : `Pay ${kes(amount)}`}</button>
+              <button className="btn" type="submit" disabled={step === 'starting'}>{step === 'starting' ? 'Starting…' : adminFree ? 'Continue free (admin)' : `Pay ${kes(amount)}`}</button>
               <button className="btn quiet" type="button" onClick={onClose}>Cancel</button>
             </div>
           </form>

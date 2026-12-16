@@ -16,14 +16,17 @@ export function Begin() {
   const navigate = useNavigate();
   const [choice, setChoice] = useState<'world' | 'personal' | null>(null);
   const [me, setMe] = useState<Me | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => { api<Me>('GET', '/api/participants/me').then(setMe).catch(() => {}); }, []);
+  // Signed-in admins can use everything free, at any time.
+  useEffect(() => { api<any>('GET', '/api/admin/me', undefined, { participant: false }).then(() => setIsAdmin(true)).catch(() => {}); }, []);
   useEffect(() => {
     const c = params.get('choose');
-    if ((c === 'world' || c === 'personal') && (period === 'last_wishes' || period === 'first_wishes')) setChoice(c);
-  }, [params, period]);
+    if ((c === 'world' || c === 'personal') && (period === 'last_wishes' || period === 'first_wishes' || isAdmin)) setChoice(c);
+  }, [params, period, isAdmin]);
 
-  const open = period === 'last_wishes' || period === 'first_wishes';
+  const open = period === 'last_wishes' || period === 'first_wishes' || isAdmin;
   const onDone = (p: PaymentResult) => {
     if (p.grantedQueueEntryId) navigate(`/queue/${p.grantedQueueEntryId}`);
     else if (p.grantedSessionId) navigate(`/room/${p.grantedSessionId}`);
@@ -36,6 +39,7 @@ export function Begin() {
         <div className="center narrow" style={{ marginBottom: '2rem' }}>
           <p className="eyebrow">Choose your experience</p>
           <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.6rem)' }}>Where will your words go?</h1>
+          {isAdmin && <p className="notice" role="status">Signed in as admin: everything is free for you, at any time.</p>}
           {loaded && !open && settings && (
             <p className="notice" role="status">
               {period === 'before'

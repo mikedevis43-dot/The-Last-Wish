@@ -206,6 +206,21 @@ async function main() {
   assert.equal(audit, 1);
   ok('admin actions audited');
 
+  const D = await participant();
+  const revBefore = dash.body.revenueMinor ?? dash.body.revenue_minor;
+  assert.equal((await api('POST', '/api/payments/create', { ref: D, body: { purpose: 'personal_entry' } })).status, 400);
+  const q = await api('GET', '/api/payments/quote?purpose=personal_entry', { ref: D, cookie });
+  assert.equal(q.body.adminFree, true); assert.equal(q.body.amountMinor, 0);
+  const free = await api('POST', '/api/payments/create', { ref: D, cookie, body: { purpose: 'personal_entry' } });
+  assert.equal(free.status, 200, JSON.stringify(free.body)); assert.equal(free.body.provider, 'admin'); assert.equal(free.body.redirectUrl, null);
+  const fv = await api('GET', `/api/payments/${free.body.paymentId}`, { ref: D });
+  assert.equal(fv.body.status, 'completed'); assert.equal(fv.body.entitlementStatus, 'granted'); assert.equal(fv.body.amountMinor, 0);
+  assert.ok(fv.body.grantedSessionId);
+  const dash2 = await api('GET', '/api/admin/dashboard', { cookie });
+  assert.equal(dash2.body.revenueMinor ?? dash2.body.revenue_minor, revBefore);
+  assert.equal((await db.query("SELECT COUNT(*)::int n FROM admin_audit_logs WHERE action='payment.admin_free'")).rows[0].n, 1);
+  ok('signed-in admin gets paid features free (KES 0, audited, not counted as revenue); others still pay');
+
   console.log('dispatch');
   const tok = (await db.query('SELECT open_token_enc FROM personal_messages LIMIT 1')).rows[0];
   assert.ok(tok);

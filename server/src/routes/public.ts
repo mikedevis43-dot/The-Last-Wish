@@ -5,6 +5,7 @@ import { pool, one } from '../db.js';
 import { bad, AppError } from '../errors.js';
 import { getSettings, publicSettings, eventPeriod, PURPOSE_PRICE_KEY } from '../settings.js';
 import { startParticipant, requireParticipant, findParticipant, participantRef } from '../participants.js';
+import { currentAdmin } from './admin.js';
 import { getSession, startPersonalSession, sessionForParticipant, settleExpiry, sessionView } from '../sessions.js';
 import { queueStatus, enterRoom, finishTurn, hasCompletedWorldTurn } from '../queue.js';
 import { createPayment, verifyPayment, paymentView, findPaymentByProviderRef } from '../payments/service.js';
@@ -169,7 +170,8 @@ export async function publicRoutes(app: FastifyInstance) {
     // Safety: on the public site, never take payments through Pesapal's sandbox (no real money would move).
     const testKeys = (config.payments.provider === 'pesapal' && config.payments.pesapalEnv === 'sandbox')
       || (config.payments.provider === 'paystack' && !config.payments.paystackSecret.startsWith('sk_live_'));
-    if (config.isProd && testKeys && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
+    const admin = await currentAdmin(req);
+    if (!admin && config.isProd && testKeys && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
       throw new AppError(503, 'payments_not_live', 'Payments are not open yet. Please check back shortly.');
     }
     const p = await requireParticipant(req);
@@ -182,7 +184,7 @@ export async function publicRoutes(app: FastifyInstance) {
     }), req.body);
     const phone = b.phone?.trim() || undefined;
     const email = b.email?.trim() || undefined;
-    return createPayment({ participantId: p.id, purpose: b.purpose, sessionId: b.sessionId, queueEntryId: b.queueEntryId, billing: { phone, email } });
+    return createPayment({ participantId: p.id, purpose: b.purpose, sessionId: b.sessionId, queueEntryId: b.queueEntryId, billing: { phone, email }, adminId: admin?.id });
   });
 
   // Server-side price for what the participant is about to buy (e.g. returning participants pay less).
@@ -192,7 +194,8 @@ export async function publicRoutes(app: FastifyInstance) {
     let purpose = String(req.query.purpose ?? '');
     if (!(purpose in PURPOSE_PRICE_KEY)) throw bad('invalid_input', 'Unknown purpose.');
     if (purpose === 'world_entry' && await hasCompletedWorldTurn(pool, p.id)) purpose = 'world_return';
-    return { purpose, amountMinor: Number(s[PURPOSE_PRICE_KEY[purpose as keyof typeof PURPOSE_PRICE_KEY]]), currency: 'KES' };
+    const adminFree = !!(await currentAdmin(req));
+    return { purpose, amountMinor: adminFree ? 0 : Number(s[PURPOSE_PRICE_KEY[purpose as keyof typeof PURPOSE_PRICE_KEY]]), currency: 'KES', adminFree };
   });
 
   app.get<{ Params: { id: string } }>('/api/payments/:id', async (req) => {

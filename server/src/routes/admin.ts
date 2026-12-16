@@ -17,7 +17,7 @@ interface Admin { id: string; name: string; email: string; role: Role }
 
 const COOKIE = 'lw_admin';
 
-async function currentAdmin(req: FastifyRequest): Promise<Admin | null> {
+export async function currentAdmin(req: FastifyRequest): Promise<Admin | null> {
   const token = req.cookies?.[COOKIE];
   if (!token) return null;
   return one<Admin>(pool,
@@ -124,9 +124,9 @@ export async function adminRoutes(app: FastifyInstance) {
       (SELECT COUNT(*) FROM public_submissions WHERE public_consent)::int AS public_submissions,
       (SELECT COUNT(*) FROM public_submissions WHERE moderation_status='approved')::int AS approved_public,
       (SELECT COUNT(*) FROM public_submissions WHERE moderation_status='pending')::int AS pending_moderation,
-      (SELECT COUNT(*) FROM payments WHERE status='completed')::int AS successful_payments,
+      (SELECT COUNT(*) FROM payments WHERE status='completed' AND provider<>'admin')::int AS successful_payments,
       (SELECT COUNT(*) FROM payments WHERE status IN ('failed','invalid','mismatch'))::int AS failed_payments,
-      (SELECT COALESCE(SUM(amount_minor),0) FROM payments WHERE status='completed')::bigint AS revenue_minor,
+      (SELECT COALESCE(SUM(amount_minor),0) FROM payments WHERE status='completed' AND provider<>'admin')::bigint AS revenue_minor,
       (SELECT COUNT(*) FROM world_queue_segments WHERE status IN ('open','full','paused'))::int AS active_segments,
       (SELECT COUNT(*) FROM sessions WHERE status='active' AND expires_at > now())::int AS active_sessions,
       (SELECT COUNT(*) FROM dispatch_jobs WHERE status IN ('scheduled','retry','processing'))::int AS pending_dispatch,
@@ -364,7 +364,7 @@ export async function adminRoutes(app: FastifyInstance) {
       `SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'Africa/Nairobi'), 'YYYY-MM-DD') AS day, COUNT(*)::int AS participants
        FROM participants GROUP BY 1 ORDER BY 1`);
     const revenue = await many(pool,
-      `SELECT purpose, COUNT(*)::int AS n, SUM(amount_minor)::bigint AS amount_minor FROM payments WHERE status='completed' GROUP BY purpose ORDER BY purpose`);
+      `SELECT purpose, COUNT(*)::int AS n, SUM(amount_minor)::bigint AS amount_minor FROM payments WHERE status='completed' AND provider<>'admin' GROUP BY purpose ORDER BY purpose`);
     const conversion = await one(pool,
       `SELECT COUNT(*)::int AS created, COUNT(*) FILTER (WHERE status='completed')::int AS completed FROM payments`);
     const queue = await one(pool,

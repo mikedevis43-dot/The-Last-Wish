@@ -39,10 +39,12 @@ async function event(db: pg.PoolClient | typeof pool, paymentId: string | null, 
 }
 
 /** Creates a payment order. The price always comes from server settings, never from the browser. */
-export async function createPayment(input: CreateInput) {
+export async function createPayment(input: CreateInput & { adminId?: string }) {
   const s = await getSettings();
-  if (!participationOpen(s)) throw conflict('event_closed', 'Participation is not open right now.');
-  if (!input.billing.email && !input.billing.phone) throw bad('billing_required', 'Enter a phone number or email for the payment receipt.');
+  const admin = !!input.adminId;
+  // Signed-in admins use every paid feature free, at any time (owner decision 16 Dec), for testing and support.
+  if (!admin && !participationOpen(s)) throw conflict('event_closed', 'Participation is not open right now.');
+  if (!admin && !input.billing.email && !input.billing.phone) throw bad('billing_required', 'Enter a phone number or email for the payment receipt.');
 
   const prepared = await tx(async (c) => {
     let purpose: PaymentPurpose = input.purpose;
@@ -90,6 +92,20 @@ export async function createPayment(input: CreateInput) {
     const amountMinor = Number(s[PURPOSE_PRICE_KEY[purpose]]);
     if (!Number.isInteger(amountMinor) || amountMinor <= 0) throw new Error(`Bad price for ${purpose}`);
     const ref = merchantReference();
+    if (admin) {
+      // Free admin pass: recorded as a completed KES 0 payment so every entitlement path stays the same.
+      const p = await one(c,
+        `INSERT INTO payments(participant_id, merchant_reference, provider, purpose, amount_minor, currency, status, payment_method,
+           status_detail, confirmed_at, session_id, queue_entry_id)
+         VALUES ($1,$2,'admin',$3,0,'KES','completed','admin_free',$4, now(),$5,$6) RETURNING *`,
+        [input.participantId, ref, purpose, `admin ${input.adminId}`, sessionId, queueEntryId]);
+      await event(c, p.id, 'admin_free', { purpose, adminId: input.adminId });
+      await c.query(
+        `INSERT INTO admin_audit_logs(admin_id, action, entity_type, entity_id, reason) VALUES ($1,'payment.admin_free','payment',$2,$3)`,
+        [input.adminId, p.id, purpose]);
+      await grantEntitlement(c, p);
+      return { ...p, adminFree: true };
+    }
     const p = await one(c,
       `INSERT INTO payments(participant_id, merchant_reference, provider, purpose, amount_minor, currency, status, session_id, queue_entry_id)
        VALUES ($1,$2,$3,$4,$5,'KES','created',$6,$7) RETURNING *`,
@@ -97,6 +113,10 @@ export async function createPayment(input: CreateInput) {
     await event(c, p.id, 'create', { purpose, amountMinor });
     return p;
   });
+
+  if ((prepared as any).adminFree) {
+    return { paymentId: prepared.id, redirectUrl: null, provider: 'admin', purpose: prepared.purpose, amountMinor: 0, currency: 'KES' };
+  }
 
   try {
     const order = await provider.submitOrder({
