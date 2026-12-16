@@ -1,53 +1,44 @@
-.env-wrap { position: relative; width: min(100%, 520px); margin: 0 auto; perspective: 1400px; }
+.env-wrap { position: relative; width: min(100%, 520px); margin: 0 auto; }
+/* The envelope is a photograph of a pure-gold envelope with a dark red wax seal (closed and open shots, transparent WebP). */
 .envelope {
-  position: relative; width: 100%; aspect-ratio: 1.55; margin-top: 3.5rem;
-  background: linear-gradient(160deg, #e2c27a 0%, #c9a24b 45%, #a8822f 100%);
-  border-radius: 10px; box-shadow: 0 30px 60px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,240,200,0.3);
-  cursor: pointer; border: 0; padding: 0; display: block;
+  position: relative; width: 100%; aspect-ratio: 1100 / 674; margin-top: 2.5rem;
+  background: none; border: 0; padding: 0; display: block; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.envelope:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 6px; }
-.envelope .pocket {
-  position: absolute; inset: 0; border-radius: 10px; z-index: 3; pointer-events: none;
-  background:
-    linear-gradient(to top right, #b48c39 49.5%, transparent 50%) left bottom / 50% 100% no-repeat,
-    linear-gradient(to top left, #b48c39 49.5%, transparent 50%) right bottom / 50% 100% no-repeat,
-    linear-gradient(to top, #c29a45 0%, #c29a45 100%) bottom / 100% 0% no-repeat;
+.envelope:disabled { cursor: default; }
+.envelope:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 6px; border-radius: 12px; }
+.envelope .env-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none;
+  filter: drop-shadow(0 26px 34px rgba(0,0,0,0.55)) drop-shadow(0 0 26px rgba(240,190,90,0.18));
+  transition: opacity 0.7s ease;
 }
-.envelope .pocket::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%;
-  background: linear-gradient(to top, #c9a24b, #be9641); clip-path: polygon(0 100%, 50% 10%, 100% 100%);
+.envelope .env-open { opacity: 0; }
+/* light on the wax seal: glows, then bursts when the envelope opens */
+.envelope .env-glow {
+  position: absolute; left: 49.2%; top: 63.9%; width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0.4);
+  border-radius: 50%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255,248,225,0.95) 0%, rgba(255,214,130,0.6) 30%, rgba(240,180,80,0.15) 55%, transparent 70%);
 }
-.envelope .flap {
-  position: absolute; left: 0; right: 0; top: 0; height: 58%; z-index: 4; transform-origin: top center;
-  background: linear-gradient(180deg, #d8b468, #b68f3c); clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transition: transform 0.9s cubic-bezier(.6,.05,.3,1), z-index 0s 0.45s;
+@media (hover: hover) {
+  .env-wrap.closed .envelope:not(:disabled):hover { transform: translateY(-4px); transition: transform 0.4s ease; }
 }
-.envelope .seal {
-  position: absolute; left: 50%; top: 52%; width: 64px; height: 64px; margin: -32px 0 0 -32px; z-index: 6; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #c4453c, var(--wax) 60%, #6e1a16);
-  box-shadow: 0 4px 10px rgba(0,0,0,0.45), inset 0 0 0 4px rgba(0,0,0,0.12);
-  display: grid; place-items: center; color: rgba(255,225,200,0.85); font-family: var(--serif); font-size: 1.6rem;
-  opacity: 0; transform: scale(1.8);
-}
-.envelope .letter {
-  position: absolute; left: 6%; right: 6%; top: 8%; bottom: 8%; z-index: 2; border-radius: 6px;
-  background: linear-gradient(180deg, #fbf6ea, #f0e6cf); box-shadow: 0 2px 8px rgba(0,0,0,0.25);
-  transition: transform 0.9s cubic-bezier(.6,.05,.3,1) 0.35s;
-}
-.envelope .letter::before {
-  content: ''; position: absolute; left: 12%; right: 12%; top: 22%; height: 50%;
-  background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(120,90,40,0.2) 14px 15px);
-}
+.env-wrap.closed .envelope:not(:disabled) .env-glow { animation: sealPulse 2.8s ease-in-out infinite; }
+@keyframes sealPulse { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 50% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.55); } }
 
-/* opened: flap lifts, letter rises */
-.env-wrap.open .flap, .env-wrap.opening .flap { transform: rotateX(180deg); z-index: 1; transition: transform 0.9s cubic-bezier(.6,.05,.3,1), z-index 0s 0.45s; }
-.env-wrap.open .letter, .env-wrap.opening .letter { transform: translateY(-55%); }
+/* opening: the seal flashes, the closed envelope gives way to the open one */
+.env-wrap.opening .env-glow { animation: sealBurst 1.2s ease-out both; }
+@keyframes sealBurst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 35% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.6); } }
+.env-wrap.opening .env-closed, .env-wrap.open .env-closed { opacity: 0; transition-delay: 0.3s; }
+.env-wrap.opening .env-open, .env-wrap.open .env-open { opacity: 1; transition-delay: 0.3s; }
 
-/* sealing: letter slides back, flap closes, wax seal stamps */
-.env-wrap.sealing .letter, .env-wrap.sealed .letter { transform: translateY(0); transition-delay: 0s; }
-.env-wrap.sealing .flap, .env-wrap.sealed .flap { transform: rotateX(0deg); z-index: 4; transition: transform 0.8s cubic-bezier(.6,.05,.3,1) 0.7s, z-index 0s 0.7s; }
-.env-wrap.sealing .seal, .env-wrap.sealed .seal { animation: stamp 0.5s cubic-bezier(.3,1.6,.5,1) 1.6s both; }
-@keyframes stamp { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
+/* sealing: the open envelope closes, then the wax seal is stamped */
+.env-wrap.sealing .env-open { animation: envClose 1.2s ease both; }
+.env-wrap.sealing .env-closed { animation: envClosedIn 1.2s ease both; }
+@keyframes envClose { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes envClosedIn { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
+.env-wrap.sealing .env-glow { animation: stamp 0.9s ease-out 1.3s both; }
+@keyframes stamp { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); } 30% { opacity: 1; transform: translate(-50%, -50%) scale(0.6); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3); } }
+.env-wrap.sealing .envelope, .env-wrap.sealed .envelope { cursor: default; }
 
 .env-hint { text-align: center; margin-top: 1rem; color: var(--muted); font-size: 0.9rem; }
 .paper {
@@ -66,13 +57,7 @@
 .paper .check { color: #2a2216; }
 
 @media (prefers-reduced-motion: reduce) {
-  .envelope .flap, .envelope .letter { transition: none !important; }
-  .env-wrap .seal { animation: none !important; }
-  .env-wrap.sealing .seal, .env-wrap.sealed .seal { opacity: 1; transform: none; }
+  .envelope .env-img { transition: none; }
+  .env-wrap .env-glow, .env-wrap .env-img { animation: none !important; }
+  .env-wrap.sealing .env-open { opacity: 0; }
 }
-
-/* The letter is only visible while the flap is open. */
-.env-wrap.closed .letter { opacity: 0; }
-.env-wrap.sealed .letter { opacity: 0; }
-.env-wrap.sealing .letter { animation: letterIn 1.6s ease forwards; }
-@keyframes letterIn { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

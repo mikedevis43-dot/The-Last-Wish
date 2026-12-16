@@ -102,10 +102,9 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved, onMessageFocus }:
             type="button" className="envelope" onClick={open} disabled={disabled && phase === 'closed'}
             aria-label={phase === 'closed' ? 'Open the golden envelope to write a message' : 'Golden envelope'}
           >
-            <span className="letter" aria-hidden="true" />
-            <span className="pocket" aria-hidden="true" />
-            <span className="flap" aria-hidden="true" />
-            <span className="seal" aria-hidden="true">W</span>
+            <img className="env-img env-closed" src="/envelope/closed.webp" alt="" draggable={false} />
+            <img className="env-img env-open" src="/envelope/open.webp" alt="" draggable={false} />
+            <span className="env-glow" aria-hidden="true" />
           </button>
           {phase === 'closed' && <p className="env-hint">{disabled ? 'Your writing time has ended.' : 'Tap the envelope to open it.'}</p>}
         </div>

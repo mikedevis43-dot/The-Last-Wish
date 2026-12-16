@@ -87,8 +87,9 @@ export function RecipientReveal({ recipientName, reduced, onOpened, onDone }: {
           {Array.from({ length: 14 }, (_, i) => <span key={i} className="rv-mote" style={{ ['--i' as string]: i }} />)}
           <div className="env-wrap rv-env">
             <div className="envelope" aria-hidden="true">
-              <span className="letter" /><span className="pocket" /><span className="flap" />
-              <span className="seal">W</span>
+              <img className="env-img env-closed" src="/envelope/closed.webp" alt="" draggable={false} />
+              <img className="env-img env-open" src="/envelope/open.webp" alt="" draggable={false} />
+              <span className="env-glow" aria-hidden="true" />
             </div>
           </div>
           <span className="rv-burst" />

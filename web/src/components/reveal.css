@@ -84,17 +84,20 @@
 @keyframes rise { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-85vh) translateX(calc((var(--i) - 7) * 4px)); } }
 
 .rv-env { width: min(82vw, 460px); animation: envIn 3.4s cubic-bezier(.25,.7,.2,1) 0.2s both, hover 4s ease-in-out 3.6s infinite; }
-.rv-env .envelope { margin-top: 0; cursor: default; box-shadow: 0 30px 70px rgba(0,0,0,0.6), 0 0 60px rgba(240,190,90,0.25), inset 0 0 0 1px rgba(255,240,200,0.35); }
+.rv-env .envelope { margin-top: 0; cursor: default; }
 @keyframes envIn { from { opacity: 0; transform: scale(1.12); filter: brightness(2.2); } 25% { opacity: 1; } to { opacity: 1; transform: none; filter: none; } }
 @keyframes hover { 50% { transform: translateY(-8px); } }
-.rv-env .envelope .seal { opacity: 1; transform: none; animation: sealGlow 1.8s ease-in-out 3.6s both, sealBreak 0.9s ease-in 5.4s forwards; }
-@keyframes sealGlow { 50% { filter: brightness(1.7) drop-shadow(0 0 14px #ffcf7a); } 100% { filter: brightness(1.3) drop-shadow(0 0 10px #ffcf7a); } }
-@keyframes sealBreak { to { opacity: 0; transform: scale(1.35) rotate(-12deg); } }
-.rv-env .envelope .flap { transition: none; animation: flapOpen 2.4s cubic-bezier(.5,.05,.3,1) 6.3s forwards; }
-@keyframes flapOpen { 0% { transform: rotateX(0); z-index: 4; } 49% { z-index: 4; } 50% { z-index: 1; } 100% { transform: rotateX(180deg); z-index: 1; } }
-.rv-env .envelope .letter { transition: none; opacity: 0; animation: letterShow 0s linear 7.5s forwards, letterRise 2.4s cubic-bezier(.3,.7,.2,1) 7.9s forwards; }
-@keyframes letterShow { to { opacity: 1; } }
-@keyframes letterRise { to { transform: translateY(-62%); box-shadow: 0 0 40px rgba(255,220,150,0.8); } }
+/* 3.6 s: the dark red seal starts to glow; 5.4 s: it bursts with light and the envelope opens (closed photo gives way to the open one);
+   then the open envelope glows brighter and draws closer until the golden burst at 9.6 s. */
+.rv-env .envelope .env-img { transition: none; }
+.rv-env .envelope .env-glow { animation: rvSealGlow 1.8s ease-in-out 3.6s both, sealBurst 1.4s ease-out 5.4s forwards; }
+@keyframes rvSealGlow { from { opacity: 0; transform: translate(-50%, -50%) scale(0.35); } 50% { opacity: 0.8; transform: translate(-50%, -50%) scale(0.6); } to { opacity: 0.6; transform: translate(-50%, -50%) scale(0.5); } }
+.rv-env .envelope .env-closed { animation: rvFadeOut 1.1s ease 5.8s forwards; }
+.rv-env .envelope .env-open { animation: rvFadeIn 1.1s ease 5.8s forwards, rvInnerLight 2.6s ease-in 7.2s forwards; }
+@keyframes rvFadeOut { to { opacity: 0; } }
+@keyframes rvFadeIn { to { opacity: 1; } }
+@keyframes rvInnerLight { to { opacity: 1; transform: scale(1.12) translateY(-3%);
+  filter: brightness(1.35) drop-shadow(0 0 40px rgba(255,220,150,0.75)) drop-shadow(0 26px 34px rgba(0,0,0,0.5)); } }
 .rv-burst { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
   background: radial-gradient(circle at 50% 42%, rgba(255,250,235,0.95) 0%, rgba(255,230,168,0.75) 22%, rgba(241,203,114,0.3) 45%, transparent 70%);
   animation: burst 1.6s ease-in 9.6s forwards; }
