@@ -344,6 +344,42 @@ export async function adminRoutes(app: FastifyInstance) {
     return { events: await many(pool, 'SELECT * FROM system_events ORDER BY created_at DESC LIMIT 200') };
   });
 
+  // Owner-only pre-launch reset (owner decision 17 Dec): removes test activity (sessions, queue, messages,
+  // dispatch jobs, public submissions, admin free passes) but keeps settings, admins, audit logs and real payments.
+  // Refused once paid entries are open, so it can never wipe launch data. dryRun returns the counts only.
+  app.post('/api/admin/clear-test-data', async (req) => {
+    const a = await requireAdmin(req, OWNER);
+    const b = parse(z.object({ dryRun: z.boolean().default(true), confirm: z.string().optional() }), req.body ?? {});
+    const s = await getSettings(pool, true);
+    if (Date.now() >= Date.parse(s.participation_opens_at)) throw bad('too_late', 'Paid entries are already open, so test data can no longer be cleared.');
+    const tables = ['dispatch_attempts', 'dispatch_jobs', 'personal_messages', 'public_submissions', 'message_extensions',
+      'experience_switches', 'notifications', 'world_queue_entries', 'world_queue_segments', 'sessions'];
+    return tx(async (c) => {
+      const counts: Record<string, number> = {};
+      for (const t of tables) counts[t] = (await one(c, `SELECT COUNT(*)::int n FROM ${t}`)).n;
+      counts.admin_free_payments = (await one(c, "SELECT COUNT(*)::int n FROM payments WHERE provider='admin'")).n;
+      counts.payments_kept = (await one(c, "SELECT COUNT(*)::int n FROM payments WHERE provider<>'admin'")).n;
+      if (b.dryRun) return { dryRun: true, counts };
+      if (b.confirm !== 'CLEAR TEST DATA') throw bad('confirm', 'Type CLEAR TEST DATA to confirm.');
+      for (const t of ['dispatch_attempts', 'dispatch_jobs', 'personal_messages', 'public_submissions', 'message_extensions', 'experience_switches', 'notifications']) {
+        await c.query(`DELETE FROM ${t}`);
+      }
+      await c.query("DELETE FROM payment_events WHERE payment_id IN (SELECT id FROM payments WHERE provider='admin')");
+      await c.query("DELETE FROM payment_entitlements WHERE payment_id IN (SELECT id FROM payments WHERE provider='admin')");
+      await c.query("DELETE FROM payments WHERE provider='admin'");
+      // Real payments stay; only their links to the deleted test sessions/queue entries are cleared.
+      await c.query('UPDATE payment_entitlements SET session_id=NULL, queue_entry_id=NULL');
+      await c.query('UPDATE payments SET session_id=NULL, queue_entry_id=NULL');
+      await c.query('UPDATE world_queue_segments SET active_queue_entry_id=NULL');
+      await c.query('DELETE FROM world_queue_entries');
+      await c.query('DELETE FROM world_queue_segments');
+      await c.query('DELETE FROM sessions');
+      await c.query("SELECT setval('world_queue_number_seq', 1, false)");
+      await audit(c, a, 'data.clear_test', 'database', null, 'Pre-launch test data cleared', counts, null);
+      return { dryRun: false, cleared: counts };
+    });
+  });
+
   // Owner-only check that the email/SMS keys work, before the midnight dispatch depends on them.
   app.post('/api/admin/delivery-test', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
     const a = await requireAdmin(req, OWNER);
