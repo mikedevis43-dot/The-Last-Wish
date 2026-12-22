@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { config } from './config.js';
 
 const key = Buffer.from(config.messageKey, 'base64');
@@ -28,17 +29,20 @@ export function hashToken(token: string): string {
   return crypto.createHmac('sha256', config.hashSecret).update(token).digest('hex');
 }
 
-export function hashPassword(password: string): string {
+// Async, so checking a password never freezes the site for everyone else.
+const scrypt = promisify<string, Buffer, number, Buffer>(crypto.scrypt);
+
+export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16);
-  const hash = crypto.scryptSync(password, salt, 64);
+  const hash = await scrypt(password, salt, 64);
   return `scrypt$${salt.toString('base64url')}$${hash.toString('base64url')}`;
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [alg, salt, hash] = stored.split('$');
   if (alg !== 'scrypt' || !salt || !hash) return false;
   const expected = Buffer.from(hash, 'base64url');
-  const actual = crypto.scryptSync(password, Buffer.from(salt, 'base64url'), expected.length);
+  const actual = await scrypt(password, Buffer.from(salt, 'base64url'), expected.length);
   return crypto.timingSafeEqual(expected, actual);
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, kes } from '../lib/api';
+import { Security } from './Security';
 import { formatNairobi } from '../lib/server';
 
 const A = <T = any,>(m: 'GET' | 'POST' | 'PUT', p: string, b?: unknown) => api<T>(m, p, b, { participant: false });
@@ -23,17 +24,23 @@ export function Admin() {
 function Login({ onIn }: { onIn: (m: Me) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [needCode, setNeedCode] = useState(false);
   const [error, setError] = useState('');
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setError('');
-    try { onIn(await A<Me>('POST', '/api/admin/login', { email, password })); }
-    catch (err) { setError(err instanceof ApiError ? err.message : 'Sign-in failed.'); }
+    try { onIn(await A<Me>('POST', '/api/admin/login', { email, password, code: code.trim() || undefined })); }
+    catch (err) {
+      if (err instanceof ApiError && err.code === 'code_required') { setNeedCode(true); return; }
+      setError(err instanceof ApiError ? err.message : 'Sign-in failed.');
+    }
   };
   return (
     <section className="section"><form className="narrow card stack" onSubmit={submit} style={{ maxWidth: 420 }}>
       <h2>Admin sign in</h2>
       <div className="field"><label htmlFor="ae">Email</label><input id="ae" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></div>
       <div className="field"><label htmlFor="ap">Password</label><input id="ap" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></div>
+      {needCode && <div className="field"><label htmlFor="ac">6-digit code from your authenticator app (or a recovery code)</label><input id="ac" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" autoFocus /></div>}
       {error && <p className="alert" role="alert">{error}</p>}
       <button className="btn" type="submit">Sign in</button>
     </form></section>
@@ -68,12 +75,12 @@ function Setup({ onIn }: { onIn: (m: Me) => void }) {
   );
 }
 
-const TABS = ['Overview', 'Queue', 'Sessions', 'Payments', 'Dispatch', 'Moderation', 'Settings', 'Reports', 'Audit', 'Health'] as const;
+const TABS = ['Overview', 'Queue', 'Sessions', 'Payments', 'Dispatch', 'Moderation', 'Settings', 'Reports', 'Audit', 'Health', 'Security'] as const;
 type Tab = typeof TABS[number];
 const ROLE_TABS: Record<Me['role'], Tab[]> = {
   owner: [...TABS],
-  operator: ['Overview', 'Queue', 'Sessions', 'Payments', 'Dispatch', 'Moderation', 'Settings', 'Reports', 'Health'],
-  moderator: ['Overview', 'Moderation'],
+  operator: ['Overview', 'Queue', 'Sessions', 'Payments', 'Dispatch', 'Moderation', 'Settings', 'Reports', 'Health', 'Security'],
+  moderator: ['Overview', 'Moderation', 'Security'],
 };
 
 function Dashboard({ me, onOut }: { me: Me; onOut: () => void }) {
@@ -98,6 +105,7 @@ function Dashboard({ me, onOut }: { me: Me; onOut: () => void }) {
         {tab === 'Settings' && <Settings canEdit={me.role === 'owner'} />}
         {tab === 'Reports' && <Reports />}
         {tab === 'Audit' && <Audit />}
+        {tab === 'Security' && <Security />}
         {tab === 'Health' && <Health isOwner={me.role === 'owner'} />}
       </div>
     </section>

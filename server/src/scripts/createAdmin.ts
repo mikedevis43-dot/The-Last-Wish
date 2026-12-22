@@ -15,7 +15,7 @@ await migrate();
 await pool.query(
   `INSERT INTO admin_users(name, email, password_hash, role) VALUES ($1,$2,$3,$4)
    ON CONFLICT (email) DO UPDATE SET password_hash=EXCLUDED.password_hash, role=EXCLUDED.role, name=EXCLUDED.name, status='active'`,
-  [name, email, hashPassword(password), role]);
+  [name, email, await hashPassword(password), role]);
 await pool.query("INSERT INTO admin_audit_logs(action, entity_type, entity_id) VALUES ('admin.create_or_reset', 'admin_user', $1)", [email]);
 console.log(`Admin ${email} (${role}) ready.`);
 await pool.end();

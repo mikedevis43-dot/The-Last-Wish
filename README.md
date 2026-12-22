@@ -39,6 +39,14 @@ ADMIN_EMAIL=owner@test.local ADMIN_PASSWORD='correct horse battery' node server/
 BASE=http://localhost:8099 node server/test/e2e.mjs
 ```
 
+`server/test/security.mjs` attacks a running server (password guessing, forged cookies, other people's sessions, injection) and checks that nothing gets through. Its header says how to start the server for it.
+
+## Admin sign-in protection
+
+- 5 wrong attempts per address in 15 minutes, 20 per account in an hour. Browsers that signed in before have their own allowance, so attackers cannot lock the owner out.
+- Two-step sign-in, password change and "sign out other devices" are in `/admin` → Security.
+- Lost phone and no recovery codes: set `ADMIN_DISABLE_2FA=true` in the hosting environment, sign in, turn two-step off, then remove the variable.
+
 ## Key rules enforced by the backend
 
 - Prices come only from server settings (integer cents). The browser never sets an amount.
