@@ -1,0 +1,65 @@
+.lp-hero { position: relative; isolation: isolate; overflow: hidden; min-height: calc(100svh - 64px); display: grid; align-items: center; text-align: center;
+  background: linear-gradient(180deg, #050817 0%, #0a1130 48%, #1d1a3a 74%, #4a2b33 92%, #6b3d2c 100%); }
+.lp-sky, .lp-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lp-sky { z-index: -3; }
+.lp-skyline { position: absolute; z-index: -2; left: 0; bottom: -1px; width: 100%; height: clamp(200px, 38svh, 330px); }
+/* the city sinks into shadow, so the countdown over it stays readable */
+.lp-hero::after { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 24%; background: linear-gradient(transparent, #060a17 88%); }
+
+.lp-content { width: min(100% - 2rem, 900px); margin-inline: auto; padding: 1.25rem 0 1.5rem; display: grid; justify-items: center; }
+.lp h1 { font-size: clamp(2.35rem, 5.6vw, 4.1rem); line-height: 1.04; letter-spacing: 0; margin: 0; text-wrap: balance; text-shadow: 0 2px 24px rgba(5, 8, 23, 0.8); }
+.lp h1 span { display: block; color: var(--gold-2); }
+
+/* the flap opens over the headline, so the words step aside */
+.lp h1 { transition: opacity 0.4s ease; }
+.lp-opening h1 { opacity: 0; }
+
+/* ---------- the envelope ---------- */
+.lp-env { width: min(94vw, 560px, 66svh); animation: lpFloat 7s ease-in-out infinite; }
+.lp-env .envelope { margin-top: -9%; transform-origin: 50% 62%; }
+.lp-halo { position: absolute; left: 50%; top: 58%; width: 130%; aspect-ratio: 1.5; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 196, 92, 0.34), rgba(240, 160, 70, 0.1) 55%, transparent); animation: lpBreathe 5s ease-in-out infinite; }
+.lp-shine { position: absolute; inset: 0; pointer-events: none; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; mix-blend-mode: soft-light;
+  background: linear-gradient(105deg, transparent 42%, #fff 50%, transparent 58%) no-repeat 180% 0 / 260% 100%; animation: lpShine 6.5s ease-in-out 1s infinite; }
+@keyframes lpFloat { 0%, 100% { transform: translateY(5px) rotate(-1.1deg); } 50% { transform: translateY(-9px) rotate(1.1deg); } }
+@keyframes lpBreathe { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@keyframes lpShine { 0% { background-position: 180% 0; } 38%, 100% { background-position: -80% 0; } }
+.lp-env.opening .lp-shine { opacity: 0; }
+.lp-env.opening .envelope { animation: lpOpen 1.7s cubic-bezier(0.3, 0, 0.4, 1) both; }
+@keyframes lpOpen { 0% { transform: scale(1); } 16% { transform: scale(0.95); } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+
+/* ---------- buttons and countdown ---------- */
+.lp-actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.4rem; }
+.lp-actions .btn { font-size: 1.05rem; letter-spacing: 0; text-transform: none; min-height: 54px; padding: 0.8rem 1.9rem; }
+.lp-actions .btn.ghost { background: rgba(6, 10, 23, 0.55); }
+.lp .countdown-compact { margin-top: 1.5rem; }
+.lp .countdown { margin: 0 auto; gap: 0; max-width: 340px; }
+.lp .countdown .unit { border: 0; background: none; padding: 0 0.8rem; border-radius: 0; }
+.lp .countdown .unit + .unit { border-left: 1px solid rgba(230, 199, 126, 0.25); }
+.lp .countdown .num { font-size: 2.3rem; color: var(--ink); }
+.lp .countdown .lbl { font-size: 0.8rem; letter-spacing: 0; text-transform: none; color: #cfc6b2; margin-top: 0.15rem; }
+.lp .countdown-note { font-size: 0.95rem; color: #cfc6b2; margin: 0.5rem 0 0; }
+.lp-hero .headline { font-family: var(--serif); font-size: 2rem; color: var(--gold-2); margin-bottom: 0; }
+
+/* ---------- three pictures ---------- */
+.lp-steps { background: #060a17; padding: clamp(2.5rem, 7vw, 5rem) 1rem clamp(3rem, 7vw, 5rem); text-align: center; }
+.lp-steps ol { list-style: none; margin: 0 auto; padding: 0; max-width: 940px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.7rem, 4vw, 3.5rem); }
+.lp-steps li { font-family: var(--serif); font-size: clamp(1.25rem, 3vw, 1.9rem); line-height: 1.1; }
+.lp-pic { display: block; position: relative; overflow: hidden; aspect-ratio: 1; border-radius: 50%; margin-bottom: 1rem; background: radial-gradient(circle at 50% 35%, #1c2650, #0a1130 70%); }
+.lp-pic img { position: absolute; max-width: none; }
+.lp-write img { width: 210%; left: -52%; top: 2%; }
+.lp-write svg { position: absolute; inset: 0; }
+.lp-write text { font: italic 25px var(--serif); fill: #3a2812; }
+.lp-seal img { width: 330%; left: -114%; top: -77%; }
+.lp-midnight { background: radial-gradient(circle at 38% 28%, #fbe6a4, #dcb04c 52%, #a87420); }
+.lp-midnight svg { position: absolute; inset: 0; fill: none; stroke: #5a3a10; stroke-width: 2.4; }
+.lp-midnight .hands { fill: #2b1a08; stroke: none; }
+.lp-midnight .hub { fill: var(--wax); stroke: none; }
+.lp-steps p { margin: 2.2rem 0 0; font-size: 1.05rem; }
+.lp-steps p a { display: inline-block; padding: 0.6rem; }
+
+@media (max-width: 520px) { .lp-actions { width: 100%; max-width: 340px; flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .lp-shine { display: none; } }
+@media (max-width: 760px) { .lp-skyline { height: 172px; } }
+/* on a phone the fireworks burst behind the headline, so keep them faint */
+@media (max-width: 760px) { .lp-sky canvas + canvas { opacity: 0.55; } }
