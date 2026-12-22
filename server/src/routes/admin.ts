@@ -3,8 +3,10 @@ import { z } from 'zod';
 import type pg from 'pg';
 import { config } from '../config.js';
 import { pool, tx, one, many, Db } from '../db.js';
-import { hashToken, randomToken, verifyPassword, hashPassword, decrypt } from '../crypto.js';
-import { timingSafeEqual, createHash } from 'node:crypto';
+import { hashToken, randomToken, hashPassword, encrypt, decrypt } from '../crypto.js';
+import { COOKIE, checkCredentials, revokeOtherSessions, startAdminSession } from '../adminAuth.js';
+import { matchTotp, newTotpSecret, otpauthUrl } from '../totp.js';
+import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import { bad, forbidden, unauthorized, notFound } from '../errors.js';
 import { getSettings, setSetting, DEFAULT_SETTINGS, SettingKey } from '../settings.js';
 import { tickSegment } from '../queue.js';
@@ -14,8 +16,6 @@ import { normaliseContact } from '../text.js';
 
 type Role = 'owner' | 'operator' | 'moderator';
 interface Admin { id: string; name: string; email: string; role: Role }
-
-const COOKIE = 'lw_admin';
 
 export async function currentAdmin(req: FastifyRequest): Promise<Admin | null> {
   const token = req.cookies?.[COOKIE];
@@ -73,30 +73,26 @@ export async function adminRoutes(app: FastifyInstance) {
     }), req.body);
     const expected = process.env.ADMIN_SETUP_TOKEN;
     if (!expected || !sameSecret(b.token.trim(), expected)) throw unauthorized('Setup key is incorrect.');
+    const password_hash = await hashPassword(b.password);
     const a = await tx(async (db) => {
       await db.query("SELECT pg_advisory_xact_lock(hashtext('last_wish_admin_setup'))");
       const c = await one<{ n: number }>(db, 'SELECT COUNT(*)::int AS n FROM admin_users');
       if (c!.n > 0) throw forbidden('Setup is already complete. Sign in instead.');
       const row = await one<Admin>(db,
         "INSERT INTO admin_users(name, email, password_hash, role) VALUES ($1,$2,$3,'owner') RETURNING id, name, email, role",
-        [b.name, b.email, hashPassword(b.password)]);
+        [b.name, b.email, password_hash]);
       await audit(db, row, 'setup_first_owner', 'admin_user', row!.id, null);
       return row!;
     });
-    const token = randomToken(32);
-    await pool.query("INSERT INTO admin_sessions(token_hash, admin_id, expires_at) VALUES ($1,$2, now() + interval '12 hours')", [hashToken(token), a.id]);
-    reply.setCookie(COOKIE, token, { path: '/', httpOnly: true, sameSite: 'strict', secure: config.isProd, maxAge: 12 * 3600 });
+    await startAdminSession(reply, { id: a.id, password_hash });
     return { id: a.id, name: a.name, role: a.role };
   });
 
   app.post('/api/admin/login', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const b = parse(z.object({ email: z.string().max(254), password: z.string().max(200) }), req.body);
-    const a = await one(pool, "SELECT * FROM admin_users WHERE email=$1 AND status='active'", [b.email.trim().toLowerCase()]);
-    if (!a || !verifyPassword(b.password, a.password_hash)) throw unauthorized('Email or password is incorrect.');
-    const token = randomToken(32);
-    await pool.query("INSERT INTO admin_sessions(token_hash, admin_id, expires_at) VALUES ($1,$2, now() + interval '12 hours')", [hashToken(token), a.id]);
+    const b = parse(z.object({ email: z.string().max(254), password: z.string().max(200), code: z.string().max(40).optional() }), req.body);
+    const a = await checkCredentials(req, b.email, b.password, b.code);
+    await startAdminSession(reply, a);
     await audit(pool, a, 'login', 'admin_user', a.id, null);
-    reply.setCookie(COOKIE, token, { path: '/', httpOnly: true, sameSite: 'strict', secure: config.isProd, maxAge: 12 * 3600 });
     return { id: a.id, name: a.name, role: a.role };
   });
 
@@ -111,6 +107,74 @@ export async function adminRoutes(app: FastifyInstance) {
     const a = await currentAdmin(req);
     if (!a) throw unauthorized();
     return a;
+  });
+
+  // ---------- account security (each admin manages their own) ----------
+  const strict = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
+  const credentials = z.object({ password: z.string().max(200), code: z.string().max(40).optional() });
+
+  app.get('/api/admin/security', async (req) => {
+    const a = await requireAdmin(req, ALL);
+    return one(pool, `SELECT totp_enabled_at IS NOT NULL AS two_step, cardinality(recovery_code_hashes) AS recovery_codes_left,
+        (SELECT COUNT(*) FROM admin_sessions WHERE admin_id=$1 AND expires_at > now())::int AS signed_in_devices FROM admin_users WHERE id=$1`, [a.id]);
+  });
+
+  app.post('/api/admin/security/password', strict, async (req, reply) => {
+    const a = await requireAdmin(req, ALL);
+    const b = parse(credentials.extend({ newPassword: z.string().min(12, 'Use at least 12 characters.').max(200) }), req.body);
+    await checkCredentials(req, a.email, b.password, b.code);
+    const password_hash = await hashPassword(b.newPassword);
+    await tx(async (c) => {
+      await c.query('UPDATE admin_users SET password_hash=$2 WHERE id=$1', [a.id, password_hash]);
+      await c.query('DELETE FROM admin_sessions WHERE admin_id=$1', [a.id]);
+      await audit(c, a, 'admin.password_change', 'admin_user', a.id, null);
+    });
+    await startAdminSession(reply, { id: a.id, password_hash });
+    return { ok: true };
+  });
+
+  app.post('/api/admin/security/sign-out-others', async (req) => {
+    const a = await requireAdmin(req, ALL);
+    const signedOut = await revokeOtherSessions(req, a.id);
+    await audit(pool, a, 'admin.sign_out_others', 'admin_user', a.id, null, undefined, { signedOut });
+    return { signedOut };
+  });
+
+  // Two-step sign-in: start (password) -> scan the key -> enable (first code) -> recovery codes shown once.
+  app.post('/api/admin/security/two-step/start', strict, async (req) => {
+    const a = await requireAdmin(req, ALL);
+    const b = parse(credentials, req.body);
+    const row = await checkCredentials(req, a.email, b.password, b.code);
+    if (row.totp_enabled_at) throw bad('already_on', 'Two-step sign-in is already on.');
+    const secret = newTotpSecret();
+    await pool.query('UPDATE admin_users SET totp_secret_enc=$2, totp_last_step=NULL WHERE id=$1 AND totp_enabled_at IS NULL', [a.id, encrypt(secret)]);
+    return { secret, url: otpauthUrl(secret, a.email) };
+  });
+
+  app.post('/api/admin/security/two-step/enable', strict, async (req) => {
+    const a = await requireAdmin(req, ALL);
+    const { code } = parse(z.object({ code: z.string().max(40) }), req.body);
+    const recoveryCodes = Array.from({ length: 8 }, () => randomBytes(8).toString('hex').replace(/(.{4})(?=.)/g, '$1-'));
+    await tx(async (c) => {
+      const row = await one(c, 'SELECT * FROM admin_users WHERE id=$1 FOR UPDATE', [a.id]);
+      if (row.totp_enabled_at || !row.totp_secret_enc) throw bad('not_started', 'Start the setup again.');
+      const step = matchTotp(decrypt(row.totp_secret_enc), code.replace(/\s/g, ''), null);
+      if (step === null) throw bad('code_invalid', 'That code is not right. Check the app and try the newest code.');
+      await c.query('UPDATE admin_users SET totp_enabled_at=now(), totp_last_step=$2, recovery_code_hashes=$3 WHERE id=$1',
+        [a.id, step, recoveryCodes.map((r) => hashToken(`recovery:${r.replace(/-/g, '')}`))]);
+      await audit(c, a, 'admin.two_step_on', 'admin_user', a.id, null);
+    });
+    await revokeOtherSessions(req, a.id);
+    return { recoveryCodes };
+  });
+
+  app.post('/api/admin/security/two-step/disable', strict, async (req) => {
+    const a = await requireAdmin(req, ALL);
+    const b = parse(credentials, req.body);
+    await checkCredentials(req, a.email, b.password, b.code);
+    await pool.query("UPDATE admin_users SET totp_enabled_at=NULL, totp_secret_enc=NULL, totp_last_step=NULL, recovery_code_hashes='{}' WHERE id=$1", [a.id]);
+    await audit(pool, a, 'admin.two_step_off', 'admin_user', a.id, null);
+    return { ok: true };
   });
 
   // ---------- dashboard ----------

@@ -198,12 +198,20 @@ export async function submitWorldMessage(input: WorldMessageInput) {
     }
     const r = await one(c,
       `INSERT INTO public_submissions(participant_id, session_id, message_content, word_count, category, event_period, public_consent,
-         display_name, country, country_display_consent, moderation_status, client_request_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id, moderation_status`,
-      [input.participantId, sess.id, message, words, category, eventPeriodValue, !!input.publicConsent, displayName,
-        country, !!(input.countryConsent && country), input.publicConsent ? 'pending' : 'not_public', clientRequestId]);
+         display_name, country, country_display_consent, moderation_status, client_request_id, content_encrypted)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id, moderation_status`,
+      [input.participantId, sess.id, input.publicConsent ? message : encrypt(message), words, category, eventPeriodValue, !!input.publicConsent, displayName,
+        country, !!(input.countryConsent && country), input.publicConsent ? 'pending' : 'not_public', clientRequestId, !input.publicConsent]);
     return { submissionId: r.id, moderationStatus: r.moderation_status, duplicate: false };
   });
+}
+
+/** Encrypts unshared World Queue messages saved before they were encrypted on arrival. Safe to run at every start. */
+export async function encryptUnsharedWorldMessages() {
+  const rows = await many(pool, 'SELECT id, message_content FROM public_submissions WHERE NOT public_consent AND NOT content_encrypted');
+  for (const r of rows) {
+    await pool.query('UPDATE public_submissions SET message_content=$2, content_encrypted=true WHERE id=$1 AND NOT content_encrypted', [r.id, encrypt(r.message_content)]);
+  }
 }
 
 /** Approved public messages only. Never includes participant ids or anything private. */

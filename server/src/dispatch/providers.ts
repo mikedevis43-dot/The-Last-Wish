@@ -10,6 +10,8 @@ export class RateLimitedError extends Error {}
 /** Email via Resend. The idempotency key (job id) stops duplicates if we retry after a timeout. */
 export async function sendEmail(to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
   if (config.email.provider === 'console') {
+    // The text holds the recipient's secret link, so on the live site it must never be printed to the logs.
+    if (config.isProd) throw new Error('Email is not connected yet (EMAIL_PROVIDER=console)');
     console.log(`[email:console] to=${to} subject=${subject}\n${text}`);
     return { providerReference: `console-${idempotencyKey}` };
   }
@@ -92,7 +94,7 @@ async function sendBrevo(to: string, subject: string, html: string, text: string
   throw new Error(msg);
 }
 
-let smtp: nodemailer.Transporter | null = null;
+let smtp: ReturnType<typeof nodemailer.createTransport> | null = null;
 /** Any SMTP server, e.g. Gmail: SMTP_HOST=smtp.gmail.com SMTP_PORT=465 SMTP_USER=<gmail> SMTP_PASS=<Google app password>. */
 function genericSmtp() {
   const port = Number(process.env.SMTP_PORT ?? 465);
@@ -122,7 +124,7 @@ function brevoSmtp() {
   return smtp;
 }
 
-async function sendSmtp(transport: nodemailer.Transporter, label: string, to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
+async function sendSmtp(transport: ReturnType<typeof nodemailer.createTransport>, label: string, to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<SendResult> {
   const from = parseFrom(config.email.from);
   try {
     const info = await transport.sendMail({
