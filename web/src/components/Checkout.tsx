@@ -23,6 +23,19 @@ const BILLING_KEY = 'lw.billing';
 /** Which checkout the server uses. Set at build time; the server's answer decides in the end. */
 const PROVIDER = (import.meta.env.VITE_PAYMENT_PROVIDER as string | undefined) || 'paystack';
 const PROVIDER_NAME = PROVIDER === 'pesapal' ? 'Pesapal' : 'Paystack';
+const REGION_KEY = 'lw.region';
+type Region = 'kenya' | 'africa' | 'world';
+/** First guess from the device's time zone; the payer can change it. */
+function guessRegion(): Region {
+  try {
+    const saved = localStorage.getItem(REGION_KEY);
+    if (saved === 'kenya' || saved === 'africa' || saved === 'world') return saved;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (tz === 'Africa/Nairobi') return 'kenya';
+    if (tz.startsWith('Africa/')) return 'africa';
+    return 'world';
+  } catch { return 'kenya'; }
+}
 const TERMINAL = ['completed', 'failed', 'cancelled', 'reversed', 'invalid', 'mismatch'];
 
 /**
@@ -42,11 +55,14 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
   const [amount, setAmount] = useState(amountMinor);
   const [quotedPurpose, setQuotedPurpose] = useState<string>(purpose);
   const [adminFree, setAdminFree] = useState(false);
+  const [region, setRegion] = useState<Region>(guessRegion);
+  const [usdApprox, setUsdApprox] = useState<number | null>(null);
 
   // Always show the price the server will charge.
   useEffect(() => {
-    api<any>('GET', `/api/payments/quote?purpose=${purpose}`).then((q) => { setAmount(q.amountMinor); setQuotedPurpose(q.purpose); setAdminFree(!!q.adminFree); }).catch(() => {});
-  }, [purpose]);
+    api<any>('GET', `/api/payments/quote?purpose=${purpose}&region=${region}`).then((q) => { setAmount(q.amountMinor); setQuotedPurpose(q.purpose); setAdminFree(!!q.adminFree); setUsdApprox(q.usdApprox ?? null); }).catch(() => {});
+    try { localStorage.setItem(REGION_KEY, region); } catch { /* ignore */ }
+  }, [purpose, region]);
 
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +88,7 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
     // Paystack's checkout cannot be shown inside a frame, so it gets its own tab; this page keeps checking.
     const win = PROVIDER === 'paystack' ? window.open('', 'lw-checkout') : null;
     try {
-      const r = await api<any>('POST', '/api/payments/create', { purpose, sessionId, queueEntryId, phone: phone || undefined, email: email || undefined });
+      const r = await api<any>('POST', '/api/payments/create', { purpose, sessionId, queueEntryId, phone: phone || undefined, email: email || undefined, region });
       sessionStorage.setItem('lw.pendingPayment', r.paymentId);
       setPaymentId(r.paymentId);
       setCheckoutUrl(r.redirectUrl);
@@ -130,8 +146,18 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
           <form onSubmit={start} className="stack">
             <div className="notice">{explanation}</div>
             <ul className="facts">
-              <li><span>{adminFree ? 'Admin access' : quotedPurpose === 'world_return' ? 'Returning participant price' : 'Amount'}</span><span>{adminFree ? 'Free' : kes(amount)}</span></li>
+              <li><span>{adminFree ? 'Admin access' : quotedPurpose === 'world_return' ? 'Returning participant price' : 'Amount'}</span><span>{adminFree ? 'Free' : kes(amount)}{!adminFree && region === 'world' && usdApprox ? ` (about $${usdApprox.toFixed(2)})` : ''}</span></li>
             </ul>
+            {!adminFree && (
+              <div className="field">
+                <label htmlFor="co-region">Where are you paying from?</label>
+                <select id="co-region" value={region} onChange={(e) => setRegion(e.target.value as Region)}>
+                  <option value="kenya">Kenya</option>
+                  <option value="africa">Another African country</option>
+                  <option value="world">Outside Africa</option>
+                </select>
+              </div>
+            )}
             {adminFree ? <p className="small muted">You are signed in as admin, so this is free and no payment is taken.</p> : <>
             <div className="field">
               <label htmlFor="co-phone">Phone number (for the receipt)</label>

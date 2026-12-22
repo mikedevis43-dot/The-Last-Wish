@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { pool, tx, one, many, logSystem } from '../db.js';
 import { merchantReference } from '../crypto.js';
 import { bad, conflict, notFound, forbidden } from '../errors.js';
-import { getSettings, participationOpen, PURPOSE_PRICE_KEY, PaymentPurpose } from '../settings.js';
+import { getSettings, participationOpen, priceFor, PaymentPurpose, PayerRegion } from '../settings.js';
 import { joinQueue, hasCompletedWorldTurn, cancelEntry, QueueEntry } from '../queue.js';
 import { applyExtension, isLive, Session, settleExpiry, remainingSeconds } from '../sessions.js';
 import { pesapal } from './pesapal.js';
@@ -32,6 +32,7 @@ interface CreateInput {
   sessionId?: string;     // extensions, and switching from a session
   queueEntryId?: string;  // switching from a queue entry
   billing: { email?: string; phone?: string };
+  region?: PayerRegion;   // where the payer says they are paying from (sets the price tier)
 }
 
 async function event(db: pg.PoolClient | typeof pool, paymentId: string | null, source: string, detail: unknown) {
@@ -89,7 +90,8 @@ export async function createPayment(input: CreateInput & { adminId?: string }) {
       sessionId = sess.id;
     }
 
-    const amountMinor = Number(s[PURPOSE_PRICE_KEY[purpose]]);
+    const region: PayerRegion = input.region ?? 'kenya';
+    const amountMinor = priceFor(s, purpose, region);
     if (!Number.isInteger(amountMinor) || amountMinor <= 0) throw new Error(`Bad price for ${purpose}`);
     const ref = merchantReference();
     if (admin) {
@@ -107,10 +109,10 @@ export async function createPayment(input: CreateInput & { adminId?: string }) {
       return { ...p, adminFree: true };
     }
     const p = await one(c,
-      `INSERT INTO payments(participant_id, merchant_reference, provider, purpose, amount_minor, currency, status, session_id, queue_entry_id)
-       VALUES ($1,$2,$3,$4,$5,'KES','created',$6,$7) RETURNING *`,
-      [input.participantId, ref, provider.name, purpose, amountMinor, sessionId, queueEntryId]);
-    await event(c, p.id, 'create', { purpose, amountMinor });
+      `INSERT INTO payments(participant_id, merchant_reference, provider, purpose, amount_minor, currency, status, session_id, queue_entry_id, payer_region)
+       VALUES ($1,$2,$3,$4,$5,'KES','created',$6,$7,$8) RETURNING *`,
+      [input.participantId, ref, provider.name, purpose, amountMinor, sessionId, queueEntryId, region]);
+    await event(c, p.id, 'create', { purpose, amountMinor, region });
     return p;
   });
 

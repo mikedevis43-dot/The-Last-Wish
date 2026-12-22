@@ -239,6 +239,13 @@ async function main() {
   ok('admin actions audited');
 
   const D = await participant();
+  const qa = await api('GET', '/api/payments/quote?purpose=world_entry&region=africa', { ref: D });
+  const qw = await api('GET', '/api/payments/quote?purpose=personal_extension&region=world', { ref: D });
+  const qk = await api('GET', '/api/payments/quote?purpose=personal_extension', { ref: D });
+  assert.equal(qa.body.amountMinor, 3000); assert.equal(qw.body.amountMinor, 13000); assert.equal(qw.body.usdApprox, 1); assert.equal(qk.body.amountMinor, 1000);
+  const pw = await api('POST', '/api/payments/create', { ref: D, body: { purpose: 'personal_entry', email: 'd@example.com', region: 'world' } });
+  assert.equal(pw.body.amountMinor, 13000);
+  ok('prices by region: Kenya KES 20/10, rest of Africa KES 30/15, outside Africa about $1 (KES 130)');
   const revBefore = dash.body.revenueMinor ?? dash.body.revenue_minor;
   assert.equal((await api('POST', '/api/payments/create', { ref: D, body: { purpose: 'personal_entry' } })).status, 400);
   const q = await api('GET', '/api/payments/quote?purpose=personal_entry', { ref: D, cookie });

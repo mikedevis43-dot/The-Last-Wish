@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { pool, one } from '../db.js';
 import { bad, AppError } from '../errors.js';
-import { getSettings, publicSettings, eventPeriod, PURPOSE_PRICE_KEY } from '../settings.js';
+import { getSettings, publicSettings, eventPeriod, PURPOSE_PRICE_KEY, priceFor, PAYER_REGIONS, PayerRegion } from '../settings.js';
 import { startParticipant, requireParticipant, findParticipant, participantRef } from '../participants.js';
 import { currentAdmin } from './admin.js';
 import { getSession, startPersonalSession, sessionForParticipant, settleExpiry, sessionView } from '../sessions.js';
@@ -180,21 +180,24 @@ export async function publicRoutes(app: FastifyInstance) {
       queueEntryId: uuid.optional(),
       phone: z.string().max(30).optional(),
       email: z.string().max(254).optional(),
+      region: z.enum(PAYER_REGIONS).optional(),
     }), req.body);
     const phone = b.phone?.trim() || undefined;
     const email = b.email?.trim() || undefined;
-    return createPayment({ participantId: p.id, purpose: b.purpose, sessionId: b.sessionId, queueEntryId: b.queueEntryId, billing: { phone, email }, adminId: admin?.id });
+    return createPayment({ participantId: p.id, purpose: b.purpose, sessionId: b.sessionId, queueEntryId: b.queueEntryId, billing: { phone, email }, region: b.region, adminId: admin?.id });
   });
 
   // Server-side price for what the participant is about to buy (e.g. returning participants pay less).
-  app.get<{ Querystring: { purpose?: string } }>('/api/payments/quote', async (req) => {
+  app.get<{ Querystring: { purpose?: string; region?: string } }>('/api/payments/quote', async (req) => {
     const p = await requireParticipant(req);
     const s = await getSettings();
     let purpose = String(req.query.purpose ?? '');
     if (!(purpose in PURPOSE_PRICE_KEY)) throw bad('invalid_input', 'Unknown purpose.');
     if (purpose === 'world_entry' && await hasCompletedWorldTurn(pool, p.id)) purpose = 'world_return';
     const adminFree = !!(await currentAdmin(req));
-    return { purpose, amountMinor: adminFree ? 0 : Number(s[PURPOSE_PRICE_KEY[purpose as keyof typeof PURPOSE_PRICE_KEY]]), currency: 'KES', adminFree };
+    const region = (PAYER_REGIONS as readonly string[]).includes(String(req.query.region)) ? req.query.region as PayerRegion : 'kenya';
+    const amountMinor = priceFor(s, purpose as keyof typeof PURPOSE_PRICE_KEY, region);
+    return { purpose, region, amountMinor: adminFree ? 0 : amountMinor, currency: 'KES', usdApprox: Math.round((amountMinor / 100 / Number(s.usd_kes_rate)) * 100) / 100, adminFree };
   });
 
   app.get<{ Params: { id: string } }>('/api/payments/:id', async (req) => {

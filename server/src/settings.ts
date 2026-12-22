@@ -35,6 +35,14 @@ export const DEFAULT_SETTINGS = {
   price_personal_extension: 1000,
   price_switch: 1000,
   price_world_return: 1000,
+  // Prices by where the payer is (owner request 22 Dec). Everything is charged in KES, because Paystack's USD
+  // minimum is $2. "small" = extensions, switches and returns. Outside Africa ~ $1 at usd_kes_rate.
+  // Owner decision 22 Dec: rest of Africa about KES 30 / 15; outside Africa $1 for everything (charged as KES 130).
+  price_africa_entry: 3000,
+  price_africa_small: 1500,
+  price_intl_entry: 13000,
+  price_intl_small: 13000,
+  usd_kes_rate: 130,
   extension_checkout_hold_seconds: 300,
   dispatch_paused: false,
   dispatch_batch_size: 50,
@@ -104,6 +112,17 @@ export const PURPOSE_PRICE_KEY = {
 
 export type PaymentPurpose = keyof typeof PURPOSE_PRICE_KEY;
 
+export const PAYER_REGIONS = ['kenya', 'africa', 'world'] as const;
+export type PayerRegion = typeof PAYER_REGIONS[number];
+const ENTRY_PURPOSES = new Set<PaymentPurpose>(['world_entry', 'personal_entry']);
+
+/** Price in KES cents for a purpose and the payer's region (Kenya keeps the original prices). */
+export function priceFor(s: Settings, purpose: PaymentPurpose, region: PayerRegion = 'kenya'): number {
+  if (region === 'africa') return Number(ENTRY_PURPOSES.has(purpose) ? s.price_africa_entry : s.price_africa_small);
+  if (region === 'world') return Number(ENTRY_PURPOSES.has(purpose) ? s.price_intl_entry : s.price_intl_small);
+  return Number(s[PURPOSE_PRICE_KEY[purpose]]);
+}
+
 /** Settings that are safe to show to anyone. */
 export function publicSettings(s: Settings) {
   return {
@@ -136,6 +155,11 @@ export function publicSettings(s: Settings) {
       personalExtension: s.price_personal_extension,
       switch: s.price_switch,
     },
+    regionPrices: {
+      africa: { entry: s.price_africa_entry, small: s.price_africa_small },
+      world: { entry: s.price_intl_entry, small: s.price_intl_small },
+    },
+    usdKesRate: s.usd_kes_rate,
     currency: 'KES',
     advertisingEnabled: s.advertising_enabled,
   };
