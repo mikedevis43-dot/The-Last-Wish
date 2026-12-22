@@ -42,7 +42,7 @@ export function Home() {
             <a className="btn ghost" href="#how">Explore how it works</a>
           </div>
           <div className="countdowns">
-            <Countdown compact target={settings?.christmasDispatchAt ?? '2026-12-25T00:00:00+03:00'} label="Until Christmas · midnight, 25 December · Nairobi time" />
+            {xmas.visible && <Countdown compact target={settings?.christmasDispatchAt ?? '2026-12-25T00:00:00+03:00'} label="Until Christmas · midnight, 25 December · Nairobi time" />}
             <Countdown compact label="Until New Year · midnight, 1 January 2027 · Nairobi time" doneText="A new year has begun. The next chapter is yours to write." />
           </div>
         </div>
