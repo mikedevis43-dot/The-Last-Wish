@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { api, ApiError, kes } from '../lib/api';
 
 export type Purpose = 'world_entry' | 'personal_entry' | 'world_extension' | 'personal_extension' | 'switch_to_world' | 'switch_to_personal';
@@ -44,7 +45,11 @@ const TERMINAL = ['completed', 'failed', 'cancelled', 'reversed', 'invalid', 'mi
  */
 export function Checkout({ purpose, title, amountMinor, explanation, sessionId, queueEntryId, onClose, onDone }: Props) {
   const saved = (() => { try { return JSON.parse(localStorage.getItem(BILLING_KEY) ?? '{}'); } catch { return {}; } })();
-  const [contact, setContact] = useState<string>(saved.phone || saved.email || ''); // one box: a phone number or an email
+  // Receipt contact: tap "Phone number" or "Email" first, then fill the box for that one (owner decision 22 Dec).
+  const [via, setVia] = useState<'phone' | 'email' | null>(saved.phone ? 'phone' : saved.email ? 'email' : null);
+  const [phoneInput, setPhoneInput] = useState<string>(saved.phone ?? '');
+  const [emailInput, setEmailInput] = useState<string>(saved.email ?? '');
+  const contactRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<'details' | 'starting' | 'paying' | 'confirming' | 'failed'>('details');
   const [error, setError] = useState('');
   const [checkoutUrl, setCheckoutUrl] = useState('');
@@ -80,9 +85,11 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
       }
       return;
     }
-    const email = contact.includes('@') ? contact.trim() : '';
-    const phone = email ? '' : contact.trim();
-    if (email ? !/^\S+@\S+\.\S+$/.test(email) : phone.replace(/\D/g, '').length < 9) return setError('Enter your phone number or email.');
+    if (!via) return setError('Tap Phone number or Email.');
+    const phone = via === 'phone' ? phoneInput.trim() : '';
+    const email = via === 'email' ? emailInput.trim() : '';
+    if (via === 'phone' && phone.replace(/\D/g, '').length < 9) return setError('Enter your phone number.');
+    if (via === 'email' && !/^\S+@\S+\.\S+$/.test(email)) return setError('Enter your email.');
     localStorage.setItem(BILLING_KEY, JSON.stringify({ phone, email }));
     setStep('starting');
     // Open the window now, while we still have the click, so popup blockers allow it.
@@ -159,8 +166,14 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="co-contact">Your phone or email, for the receipt</label>
-                <input id="co-contact" type="text" maxLength={254} placeholder={region === 'kenya' ? '07XX XXX XXX' : 'you@example.com'} value={contact} onChange={(e) => setContact(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+                <span className="co-label" id="co-via">Send my receipt to</span>
+                <div className="co-via" role="group" aria-labelledby="co-via">
+                  {(['phone', 'email'] as const).map((v) => (
+                    <button key={v} type="button" aria-pressed={via === v} onClick={() => { flushSync(() => { setVia(v); setError(''); }); contactRef.current?.focus(); }}>{v === 'phone' ? 'Phone number' : 'Email'}</button>
+                  ))}
+                </div>
+                {via === 'phone' && <input ref={contactRef} key="phone" type="tel" inputMode="tel" maxLength={30} aria-label="Your phone number" placeholder={region === 'kenya' ? '07XX XXX XXX' : 'Your phone number'} value={phoneInput} onChange={(e) => { setPhoneInput(e.target.value); setError(''); }} autoComplete="tel" />}
+                {via === 'email' && <input ref={contactRef} key="email" type="email" inputMode="email" maxLength={254} aria-label="Your email" placeholder="you@example.com" value={emailInput} onChange={(e) => { setEmailInput(e.target.value); setError(''); }} autoComplete="email" />}
               </div>
             </>}
             {error && <p className="alert" role="alert">{error}</p>}

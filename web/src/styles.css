@@ -253,3 +253,8 @@ details p { margin-top: 0.75rem; color: #d7cfbe; }
   .footer .container { justify-content: space-between; gap: 0 0.6rem; }
   .footer { font-size: 0.875rem; }
 }
+.co-label { display: block; font-size: 0.95rem; color: var(--muted); margin-bottom: 0.4rem; }
+.co-via { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.co-via button { min-height: 52px; border-radius: 12px; border: 1px solid rgba(201,162,75,0.45); background: rgba(7, 11, 22, 0.6); color: var(--ink); font: 600 1rem var(--sans); cursor: pointer; }
+.co-via button[aria-pressed='true'] { border-color: var(--gold-2); background: rgba(201,162,75,0.18); color: var(--gold-2); }
+.co-via + input { margin-top: 0.6rem; }
