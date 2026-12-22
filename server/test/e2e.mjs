@@ -50,6 +50,12 @@ async function main() {
   const t0 = await api('GET', '/api/time');
   assert.ok(!t0.body.categories.includes('Christmas Wishes'));
   await setSetting('christmas_queue_opens_at', new Date(now - 1000).toISOString());
+  await setSetting('christmas_enabled', false);
+  await sleep(5500);
+  const t1 = await api('GET', '/api/time');
+  assert.ok(!t1.body.categories.includes('Christmas Wishes') && t1.body.settings.christmasEnabled === false);
+  ok('Christmas switched off: no Christmas category or option shown');
+  await setSetting('christmas_enabled', true);
   await setSetting('grace_period_seconds', 4);
   await setSetting('world_session_seconds', 4);
   await setSetting('world_prep_seconds', 3);

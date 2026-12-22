@@ -6,7 +6,7 @@ const SCENES = [
   { art: 'queue', title: 'The World Queue', text: 'Join a shared queue of 30 voices. Wait for your number. When you are called, step into the writing room and speak to the world.' },
   { art: '60s', title: 'Your moment to speak', text: 'You have 60 seconds and 100 words. Need longer? Extend by 2 minutes for KES 10.' },
   { art: '✉', title: 'Personal Messages', text: 'Some words are meant for someone specific. Enter your own private room and write inside a golden envelope.' },
-  { art: '🔒', title: 'Sealed until midnight', text: 'Write to as many people as you like in 5 minutes. Every envelope is sealed and sent at midnight, Nairobi time: on New Year, or on Christmas if you choose a Christmas wish (20 to 26 December).' },
+  { art: '🔒', title: 'Sealed until midnight', text: 'Write to as many people as you like in 5 minutes. Every envelope is sealed and sent at midnight on New Year, Nairobi time.' },
 ];
 const SCENE_MS = 6000;
 

@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = {
   private_dispatch_at: '2027-01-01T00:00:00+03:00',
   christmas_dispatch_at: '2026-12-25T00:00:00+03:00',
   // Christmas edition (owner decision, 15 Dec): private Christmas wishes 20-26 Dec, Christmas World Queue 25-26 Dec.
+  // Owner decision 22 Dec: Christmas option removed from the site. Already-sealed Christmas wishes still open on christmas_dispatch_at.
+  christmas_enabled: false as boolean,
   christmas_queue_opens_at: '2026-12-25T00:00:00+03:00',
   christmas_closes_at: '2026-12-26T23:59:59+03:00',
   grace_period_seconds: 120,
@@ -79,10 +81,10 @@ export function eventPeriod(s: Settings, now = new Date()): EventPeriod {
 }
 
 export function christmasPersonalOpen(s: Settings, now = Date.now()) {
-  return now <= Date.parse(s.christmas_closes_at);
+  return s.christmas_enabled === true && now <= Date.parse(s.christmas_closes_at);
 }
 export function christmasQueueOpen(s: Settings, now = Date.now()) {
-  return now >= Date.parse(s.christmas_queue_opens_at) && now <= Date.parse(s.christmas_closes_at);
+  return s.christmas_enabled === true && now >= Date.parse(s.christmas_queue_opens_at) && now <= Date.parse(s.christmas_closes_at);
 }
 
 export function participationOpen(s: Settings, now = new Date()): boolean {
@@ -116,6 +118,7 @@ export function publicSettings(s: Settings) {
     christmasDispatchAt: s.christmas_dispatch_at,
     christmasQueueOpensAt: s.christmas_queue_opens_at,
     christmasClosesAt: s.christmas_closes_at,
+    christmasEnabled: s.christmas_enabled === true,
     gracePeriodSeconds: s.grace_period_seconds,
     segmentCapacity: s.segment_capacity,
     worldSessionSeconds: s.world_session_seconds,

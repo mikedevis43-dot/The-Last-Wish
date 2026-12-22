@@ -13,7 +13,8 @@ export function useChristmas(tickMs = 30_000) {
   const opensAt = Date.parse(settings?.christmasDispatchAt ?? '2026-12-25T00:00:00+03:00');
   const queueOpensAt = Date.parse(settings?.christmasQueueOpensAt ?? '2026-12-25T00:00:00+03:00');
   const closesAt = Date.parse(settings?.christmasClosesAt ?? '2026-12-26T23:59:59+03:00');
-  const visible = now <= closesAt;
+  // Owner decision 22 Dec: Christmas removed from the site; hidden unless the server turns it back on.
+  const visible = settings?.christmasEnabled === true && now <= closesAt;
   return {
     loaded,
     visible,
