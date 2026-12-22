@@ -2,6 +2,7 @@ import { useChristmas } from '../lib/christmas';
 import { Link } from 'react-router-dom';
 import { kes } from '../lib/api';
 import { useServer } from '../lib/server';
+import { RegionPriceLine } from './RegionPrices';
 
 export function Choices({ onChoose }: { onChoose?: (k: 'world' | 'personal') => void }) {
   const xmas = useChristmas();
@@ -18,6 +19,7 @@ export function Choices({ onChoose }: { onChoose?: (k: 'world' | 'personal') => 
     },
   ];
   return (
+    <>
     <div className="grid-2">
       {cards.map((c) => (
         <div className="card choice" key={c.key}>
@@ -31,5 +33,7 @@ export function Choices({ onChoose }: { onChoose?: (k: 'world' | 'personal') => 
         </div>
       ))}
     </div>
+    <RegionPriceLine className="small muted center" />
+    </>
   );
 }

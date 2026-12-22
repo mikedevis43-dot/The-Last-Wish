@@ -4,6 +4,7 @@ import { Story } from '../components/Story';
 import { Choices } from '../components/Choices';
 import { GoodToKnow } from '../components/GoodToKnow';
 import { useChristmas } from '../lib/christmas';
+import { RegionPriceTable } from '../components/RegionPrices';
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? 'support@thelastwish.example';
 
@@ -45,6 +46,8 @@ export function HowItWorks() {
           <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 10.</li>
           <li>{xmas.visible ? 'Choose when each envelope opens: Christmas (until 26 December) or midnight on 1 January 2027 (New Year), Nairobi time. At that moment we email a private link to open it.' : 'At midnight on 1 January 2027 (Nairobi time), every envelope is sent with a private link to open it.'}</li>
         </ol>
+        <h2>Prices</h2>
+        <RegionPriceTable />
       </Page>
       <section className="section" style={{ paddingTop: 0 }}><div className="container"><Story /></div></section>
       <section className="section" style={{ paddingTop: 0 }}><div className="container"><Choices /></div></section>
@@ -68,7 +71,7 @@ export function Terms() {
     <Page eyebrow="Legal" title="Terms and conditions">
       <p className="notice">Draft for review by the organiser before launch.</p>
       <h2>The service</h2>
-      <p>The Last Wish lets you buy timed writing sessions: a turn in the World Queue or a Personal Messages room. Prices are shown in Kenyan Shillings before you pay.</p>
+      <p>The Last Wish lets you buy timed writing sessions: a turn in the World Queue or a Personal Messages room. Prices are shown in Kenyan Shillings before you pay and depend on where you say you are paying from: Kenya, the rest of Africa, or outside Africa.</p>
       <h2>Payments</h2>
       <p>Payments are processed by {PAYMENT_PROVIDER_NAME}. A session, queue number, extension or switch is only granted after {PAYMENT_PROVIDER_NAME} confirms your payment to us. Unused time is not refunded or transferred, including when you switch experiences. If a confirmed payment cannot be applied (for example, an extension confirmed after your session ended), contact us with your payment reference.</p>
       <h2>Queue</h2>

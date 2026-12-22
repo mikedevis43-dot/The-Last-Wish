@@ -6,6 +6,7 @@ import { Countdown } from '../components/Countdown';
 import { NairobiSkyline } from '../components/NairobiSkyline';
 import { NightSky, NightSkyHandle } from '../components/NightSky';
 import { usePrefersReducedMotion } from '../lib/server';
+import { RegionPriceLine } from '../components/RegionPrices';
 
 const SEND = '/begin?choose=personal';
 const OPENING_MS = 1700;
@@ -74,6 +75,7 @@ export function Home() {
             Opens at midnight
           </li>
         </ol>
+        <RegionPriceLine className="small muted center" />
         <p><Link to="/how-it-works">How it works and prices</Link></p>
       </section>
     </div>

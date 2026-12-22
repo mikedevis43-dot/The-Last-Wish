@@ -23,6 +23,8 @@ export interface PublicSettings {
   personalSessionSeconds: number;
   personalExtensionSeconds: number;
   wordLimit: number;
+  regionPrices?: { africa: { entry: number; small: number }; world: { entry: number; small: number } };
+  usdKesRate?: number;
   prices: { worldEntry: number; worldReturn: number; personalEntry: number; worldExtension: number; personalExtension: number; switch: number };
   currency: string;
   advertisingEnabled: boolean;
