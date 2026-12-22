@@ -40,20 +40,21 @@ export function PaymentReturn() {
         }
         if (['failed', 'cancelled', 'invalid', 'mismatch', 'reversed'].includes(p.status)) { setMsg('The payment was not completed. Nothing was unlocked.'); return; }
       } catch (e) { if (e instanceof ApiError && e.status === 404) { setMsg('Payment not found.'); return; } }
-      if (tries > 40) { setMsg('Still waiting for payment confirmation. If you were charged, your access will appear on the Enter page once it is confirmed.'); return; }
+      if (tries > 40) { setMsg('Still waiting for payment confirmation. If you were charged, tap Go back: your wish will be waiting there once it is confirmed.'); return; }
       setTimeout(tick, 3000);
     };
     tick();
     return () => { stop = true; };
   }, [paymentId, inFrame, navigate]);
 
-  return <section className="section"><div className="narrow center stack"><p role="status">{msg}</p>{!inFrame && <Link to="/begin">Back to the experience</Link>}</div></section>;
+  return <section className="section flow"><div className="narrow center stack"><p role="status">{msg}</p>{!inFrame && <Link to="/begin">Go back</Link>}</div></section>;
 }
 
 export function Wishes({ archive = false }: { archive?: boolean }) {
   const [params, setParams] = useSearchParams();
   const xmas = useChristmas();
   const period = params.get('period') ?? '';
+  const { period: wishPeriod } = useServer(); // before midnight there is only one kind of wish, so no filter
   const [items, setItems] = useState<Wish[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,18 +86,17 @@ export function Wishes({ archive = false }: { archive?: boolean }) {
   };
 
   return (
-    <section className="section">
+    <section className="section flow">
       <div className="container">
-        <p className="eyebrow">{archive ? 'Archive' : 'Live stream'}</p>
-        <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.6rem)' }}>{period === 'christmas' ? 'Christmas Wishes' : period === 'first_wishes' ? 'First Wishes' : period === 'last_wishes' ? 'Last Wishes' : 'Wishes from around the world'}</h1>
-        <div className="tabs" role="group" aria-label="Filter by event">
+        <h1 className="page-title">{period === 'christmas' ? 'Christmas Wishes' : period === 'first_wishes' ? 'First Wishes' : period === 'last_wishes' ? 'Last Wishes' : 'Wishes from around the world'}</h1>
+        {(wishPeriod === 'first_wishes' || wishPeriod === 'closed' || !!period) && <div className="tabs" role="group" aria-label="Filter by event">
           <button className="btn quiet sm" aria-pressed={!period} onClick={() => setParams({})}>All</button>
           {xmas.queueOpen && <button className="btn quiet sm" aria-pressed={period === 'christmas'} onClick={() => setParams({ period: 'christmas' })}>Christmas</button>}
           <button className="btn quiet sm" aria-pressed={period === 'last_wishes'} onClick={() => setParams({ period: 'last_wishes' })}>Last Wishes</button>
           <button className="btn quiet sm" aria-pressed={period === 'first_wishes'} onClick={() => setParams({ period: 'first_wishes' })}>First Wishes</button>
-        </div>
+        </div>}
         {loading ? <p className="muted">Loading…</p> : items.length === 0
-          ? <p className="muted">No wishes yet. Public messages appear here after they are reviewed.</p>
+          ? <p className="muted">No wishes yet. <Link to="/begin?choose=world">Be the first</Link>.</p>
           : <div className="stream" aria-live="polite">{items.map((w) => <WishCard key={w.id} w={w} />)}</div>}
         {next && <p className="center"><button className="btn ghost" onClick={more}>Load more</button></p>}
       </div>
@@ -108,27 +108,25 @@ export function MyMessages() {
   const [items, setItems] = useState<any[] | null>(null);
   useEffect(() => { api<any>('GET', '/api/personal-messages').then((r) => setItems(r.items)).catch(() => setItems([])); }, []);
   const label: Record<string, string> = {
-    scheduled: 'Scheduled', pending_dispatch: 'Pending dispatch', processing: 'Processing', sent_to_provider: 'Sent to provider',
-    delivered: 'Delivered', failed: 'Failed', requires_attention: 'Requires attention',
+    scheduled: 'Sealed until', pending_dispatch: 'Sending', processing: 'Sending', sent_to_provider: 'Sent',
+    delivered: 'Delivered', failed: 'Not delivered', requires_attention: 'We are checking this one',
   };
   return (
-    <section className="section">
+    <section className="section flow">
       <div className="narrow">
-        <p className="eyebrow">Personal Messages</p>
-        <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.2rem)' }}>My sealed envelopes</h1>
-        <p className="muted small">These are the messages saved from this browser. We do not use accounts, so they only show on the device you wrote them on.</p>
-        {items === null ? <p className="muted">Loading…</p> : items.length === 0 ? <p className="muted">No messages yet. <Link to="/begin?choose=personal">Write one</Link>.</p> : (
+        <h1 className="page-title">My wishes</h1>
+        {items === null ? <p className="muted">Loading…</p> : items.length === 0 ? <p className="muted">Nothing here yet. <Link to="/begin?choose=personal">Send a secret wish</Link>.</p> : (
           <div className="card">
             <ul className="facts">
               {items.map((m) => (
                 <li key={m.id}>
-                  <span>To {m.recipientName} <span className="muted small">({m.contactType})</span></span>
+                  <span>To {m.recipientName}</span>
                   <span>{label[m.dispatchStatus] ?? m.dispatchStatus}{m.opened ? ' · Opened' : ''}<br /><span className="small muted">{formatNairobi(m.sentAt ?? m.scheduledDispatchAt)}</span>
                     </span>
                 </li>
               ))}
             </ul>
-            <p className="small muted">“Sent to provider” means our SMS or email provider accepted it. Final delivery depends on phone and email networks.</p>
+            <p className="small muted">Wishes show only on the phone or computer you wrote them on.</p>
           </div>
         )}
       </div>
@@ -181,26 +179,25 @@ export function OpenMessage() {
   })();
 
   return (
-    <section className="section">
+    <section className="section flow">
       <div className="narrow center stack">
-        <p className="eyebrow">The Last Wish</p>
         {error && <p className="alert" role="alert">{error}</p>}
         {sealed && (
           <>
             <h1 style={{ fontSize: 'clamp(2rem, 6vw, 3rem)' }}>{sealed.recipientName}, someone wrote to you.</h1>
             <div className="env-wrap closed">
               <div className="envelope" role="img" aria-label="A sealed golden envelope">
-                <span className="letter" aria-hidden="true" /><span className="pocket" aria-hidden="true" /><span className="flap" aria-hidden="true" />
-                <span className="seal" aria-hidden="true">W</span>
+                <img className="env-img env-closed" src="/envelope/closed.webp" alt="" draggable={false} />
+                <span className="env-glow" aria-hidden="true" />
               </div>
             </div>
-            <p className="env-hint">{sealed.occasion === 'christmas' ? 'A Christmas wish, sealed until midnight on 25 December 2026' : 'Sealed until midnight on 1 January 2027'} (Nairobi time).</p>
+            <p className="env-hint">{sealed.occasion === 'christmas' ? 'A Christmas wish, sealed until midnight on 25 December 2026' : 'It opens at midnight on 1 January'}, Nairobi time.</p>
             {left > 0 ? (
               <p aria-live="off" style={{ fontFamily: 'var(--serif)', fontSize: '1.6rem' }}>
                 {parts[0]}d {String(parts[1]).padStart(2, '0')}h {String(parts[2]).padStart(2, '0')}m {String(parts[3]).padStart(2, '0')}s
               </p>
             ) : <p className="muted" role="status">Unsealing…</p>}
-            <p className="small muted">Keep this link. Come back at midnight to open it.</p>
+            <p className="small muted">Keep this link and come back then.</p>
           </>
         )}
         {data && phase !== 'open' && (
@@ -235,7 +232,7 @@ export function DevMockCheckout() {
     window.location.href = `/payment/return?payment=${j.paymentId}`;
   };
   return (
-    <section className="section"><div className="narrow card stack center">
+    <section className="section flow"><div className="narrow card stack center">
       <p className="eyebrow">Development checkout (not a real payment)</p>
       <p>Simulate the payment result for {tracking}.</p>
       <div className="row" style={{ justifyContent: 'center' }}>

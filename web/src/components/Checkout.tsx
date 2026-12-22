@@ -44,8 +44,7 @@ const TERMINAL = ['completed', 'failed', 'cancelled', 'reversed', 'invalid', 'mi
  */
 export function Checkout({ purpose, title, amountMinor, explanation, sessionId, queueEntryId, onClose, onDone }: Props) {
   const saved = (() => { try { return JSON.parse(localStorage.getItem(BILLING_KEY) ?? '{}'); } catch { return {}; } })();
-  const [phone, setPhone] = useState<string>(saved.phone ?? '');
-  const [email, setEmail] = useState<string>(saved.email ?? '');
+  const [contact, setContact] = useState<string>(saved.phone || saved.email || ''); // one box: a phone number or an email
   const [step, setStep] = useState<'details' | 'starting' | 'paying' | 'confirming' | 'failed'>('details');
   const [error, setError] = useState('');
   const [checkoutUrl, setCheckoutUrl] = useState('');
@@ -81,7 +80,9 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
       }
       return;
     }
-    if (!phone.trim() && !email.trim()) return setError('Enter a phone number or email for your payment receipt.');
+    const email = contact.includes('@') ? contact.trim() : '';
+    const phone = email ? '' : contact.trim();
+    if (email ? !/^\S+@\S+\.\S+$/.test(email) : phone.replace(/\D/g, '').length < 9) return setError('Enter your phone number or email.');
     localStorage.setItem(BILLING_KEY, JSON.stringify({ phone, email }));
     setStep('starting');
     // Open the window now, while we still have the click, so popup blockers allow it.
@@ -141,55 +142,43 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="co-title">
       <div className="card dialog" style={step === 'paying' || step === 'confirming' ? { width: 'min(100%, 560px)' } : undefined}>
+        <button className="dialog-x" type="button" onClick={onClose} aria-label="Close">×</button>
         <h3 id="co-title">{title}</h3>
         {step === 'details' || step === 'starting' ? (
-          <form onSubmit={start} className="stack">
-            <div className="notice">{explanation}</div>
-            <ul className="facts">
-              <li><span>{adminFree ? 'Admin access' : quotedPurpose === 'world_return' ? 'Returning participant price' : 'Amount'}</span><span>{adminFree ? 'Free' : kes(amount)}{!adminFree && region === 'world' && usdApprox ? ` (about $${usdApprox.toFixed(2)})` : ''}</span></li>
-            </ul>
-            {!adminFree && (
-              <div className="field">
-                <label htmlFor="co-region">Where are you paying from?</label>
+          <form onSubmit={start} className="co" noValidate>
+            <p className="co-line">{explanation}</p>
+            <p className="co-price">{adminFree ? 'Free' : kes(amount)}{!adminFree && region === 'world' && usdApprox ? <small> about ${usdApprox.toFixed(2)}</small> : null}</p>
+            {quotedPurpose === 'world_return' && !adminFree && <p className="small muted">Your price for coming back.</p>}
+            {adminFree ? <p className="small muted">You are signed in as admin, so nothing is charged.</p> : <>
+              <div className="co-from">
+                <label htmlFor="co-region">Paying from</label>
                 <select id="co-region" value={region} onChange={(e) => setRegion(e.target.value as Region)}>
                   <option value="kenya">Kenya</option>
                   <option value="africa">Another African country</option>
                   <option value="world">Outside Africa</option>
                 </select>
               </div>
-            )}
-            {adminFree ? <p className="small muted">You are signed in as admin, so this is free and no payment is taken.</p> : <>
-            <div className="field">
-              <label htmlFor="co-phone">Phone number (for the receipt)</label>
-              <input id="co-phone" type="tel" inputMode="tel" placeholder="07XX XXX XXX or +1 555 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
-            </div>
-            <div className="field">
-              <label htmlFor="co-email">or email</label>
-              <input id="co-email" type="email" inputMode="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-            </div>
-            <p className="small muted">You will pay on {PROVIDER_NAME}’s secure page: M-Pesa, Airtel Money, or a Visa or Mastercard card from any country (your bank converts from KES). Outside Kenya, an email is the easiest way to get your receipt. We do not store your phone number or email.</p>
+              <div className="field">
+                <label htmlFor="co-contact">Your phone or email, for the receipt</label>
+                <input id="co-contact" type="text" maxLength={254} placeholder={region === 'kenya' ? '07XX XXX XXX' : 'you@example.com'} value={contact} onChange={(e) => setContact(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+              </div>
             </>}
             {error && <p className="alert" role="alert">{error}</p>}
-            <div className="row">
-              <button className="btn" type="submit" disabled={step === 'starting'}>{step === 'starting' ? 'Starting…' : adminFree ? 'Continue free (admin)' : `Pay ${kes(amount)}`}</button>
-              <button className="btn quiet" type="button" onClick={onClose}>Cancel</button>
-            </div>
+            <button className="btn block" type="submit" disabled={step === 'starting'}>{step === 'starting' ? 'Opening…' : adminFree ? 'Continue' : `Pay ${kes(amount)}`}</button>
+            {!adminFree && <p className="small muted center co-foot">M-Pesa, Airtel Money, Visa or Mastercard. Secured by {PROVIDER_NAME}.</p>}
           </form>
         ) : step === 'failed' ? (
           <div className="stack">
             <p className="alert" role="alert">{error}</p>
-            <button className="btn quiet" type="button" onClick={onClose}>Close</button>
+            <button className="btn" type="button" onClick={() => { setPaymentId(''); setError(''); setStep('details'); }}>Try again</button>
           </div>
         ) : (
           <div className="stack">
             {inWindow
-              ? <p className="notice">Complete your payment in the {PROVIDER_NAME} tab that just opened. Approve the M-Pesa prompt on your phone if asked, then come back here.</p>
+              ? <p className="co-line">Pay in the {PROVIDER_NAME} tab that just opened, then come back here.</p>
               : <iframe title={`${PROVIDER_NAME} secure checkout`} src={checkoutUrl} style={{ width: '100%', height: 'min(70vh, 620px)', border: 0, borderRadius: 12, background: '#fff' }} />}
-            <p className="small muted" aria-live="polite">
-              {step === 'confirming' ? `Confirming your payment with ${PROVIDER_NAME}…` : 'Waiting for payment confirmation. This updates automatically.'}
-            </p>
-            <p className="small">{inWindow ? 'Closed the tab by mistake?' : 'Checkout not loading?'} <a href={checkoutUrl} target="lw-checkout" rel="opener">Open the payment page again</a>; this page will still update.</p>
-            <button className="btn quiet" type="button" onClick={onClose}>Close (payment will still be checked)</button>
+            <p className="muted" aria-live="polite">{step === 'confirming' ? 'Confirming your payment…' : 'Waiting for your payment…'}</p>
+            <p className="small"><a href={checkoutUrl} target="lw-checkout" rel="opener">Open the payment page again</a></p>
           </div>
         )}
       </div>
