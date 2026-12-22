@@ -56,7 +56,8 @@ export const paystack: PaymentProvider = {
         currency: input.currency,
         reference: input.merchantReference,
         callback_url: input.callbackUrl,
-        channels: ['mobile_money', 'card'],
+        // No channel list (owner decision 22 Dec: anyone in the world can pay): Paystack shows every method enabled
+        // on the account, e.g. M-Pesa, Airtel Money, cards from any country, Apple Pay, Google Pay, PesaLink.
         metadata: {
           cancel_action: input.cancellationUrl,
           phone: input.billing.phone ?? undefined,

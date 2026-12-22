@@ -134,14 +134,14 @@ export function Checkout({ purpose, title, amountMinor, explanation, sessionId, 
             </ul>
             {adminFree ? <p className="small muted">You are signed in as admin, so this is free and no payment is taken.</p> : <>
             <div className="field">
-              <label htmlFor="co-phone">M-Pesa / phone number (for the receipt)</label>
-              <input id="co-phone" type="tel" inputMode="tel" placeholder="07XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
+              <label htmlFor="co-phone">Phone number (for the receipt)</label>
+              <input id="co-phone" type="tel" inputMode="tel" placeholder="07XX XXX XXX or +1 555 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
             </div>
             <div className="field">
               <label htmlFor="co-email">or email</label>
               <input id="co-email" type="email" inputMode="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </div>
-            <p className="small muted">You will pay on {PROVIDER_NAME}’s secure page (M-Pesa or card). We do not store your phone number or email.</p>
+            <p className="small muted">You will pay on {PROVIDER_NAME}’s secure page: M-Pesa, Airtel Money, or a Visa or Mastercard card from any country (your bank converts from KES). Outside Kenya, an email is the easiest way to get your receipt. We do not store your phone number or email.</p>
             </>}
             {error && <p className="alert" role="alert">{error}</p>}
             <div className="row">
