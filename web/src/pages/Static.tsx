@@ -2,6 +2,7 @@ import { PAYMENT_PROVIDER_NAME } from '../lib/api';
 import { Link } from 'react-router-dom';
 import { Story } from '../components/Story';
 import { Choices } from '../components/Choices';
+import { GoodToKnow } from '../components/GoodToKnow';
 import { useChristmas } from '../lib/christmas';
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? 'support@thelastwish.example';
@@ -47,6 +48,7 @@ export function HowItWorks() {
       </Page>
       <section className="section" style={{ paddingTop: 0 }}><div className="container"><Story /></div></section>
       <section className="section" style={{ paddingTop: 0 }}><div className="container"><Choices /></div></section>
+      <GoodToKnow />
     </>
   );
 }
