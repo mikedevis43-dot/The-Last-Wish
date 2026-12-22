@@ -64,9 +64,9 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved, onMessageFocus }:
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!recipientName.trim()) return setError('Enter the recipient’s name.');
-    if (!contact.trim()) return setError('Enter their phone number. We text them the link at opening time.');
-    if (words === 0) return setError('Write your message first.');
+    if (!recipientName.trim()) return setError('Who is it for? Enter their name.');
+    if (!contact.trim()) return setError('Enter their phone number.');
+    if (words === 0) return setError('Write your wish first.');
     if (words > limit) return setError(`Your message is ${words} words. The limit is ${limit}.`);
     setPhase('saving');
     try {
@@ -106,21 +106,20 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved, onMessageFocus }:
             <img className="env-img env-open" src="/envelope/open.webp" alt="" draggable={false} />
             <span className="env-glow" aria-hidden="true" />
           </button>
-          {phase === 'closed' && <p className="env-hint">{disabled ? 'Your writing time has ended.' : 'Tap the envelope to open it.'}</p>}
+          {phase === 'closed' && <p className="env-hint">{disabled ? 'Your writing time has ended.' : 'Tap the envelope'}</p>}
         </div>
       )}
 
       {showForm && (
         <form className="paper" onSubmit={send} noValidate aria-busy={phase === 'saving'}>
           <div className="field">
-            <label htmlFor="rname">To (recipient’s name)</label>
+            <label htmlFor="rname">Who is it for?</label>
             <input id="rname" ref={nameRef} type="text" value={recipientName} maxLength={80} onChange={(e) => setRecipientName(e.target.value)} autoComplete="off" required />
           </div>
           <div className="field">
             <label htmlFor="rcontact">Their phone number</label>
             <input id="rcontact" type="tel" inputMode="tel" placeholder="07XX XXX XXX" value={contact} maxLength={40}
-              onChange={(e) => setContact(e.target.value)} autoComplete="off" required aria-describedby="rcontact-help" />
-            <span id="rcontact-help" className="small" style={{ color: '#6b5a3a' }}>The Last Wish texts them the secret link when it opens. You never have to send it yourself.</span>
+              onChange={(e) => setContact(e.target.value)} autoComplete="off" required />
           </div>
           <div className="field">
             <label htmlFor="rteaser">Their email (optional)</label>
@@ -137,20 +136,20 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved, onMessageFocus }:
             </div>
           )}
           <div className="field">
-            <label htmlFor="msg">Your message</label>
+            <label htmlFor="msg">Your wish</label>
             <textarea id="msg" value={message} onFocus={onMessageFocus} onChange={(e) => setMessage(e.target.value)} aria-describedby="wc" required />
             <div id="wc" className={`wordcount ${words > limit ? 'over' : ''}`} aria-live="polite">{words} / {limit} words</div>
           </div>
           <div className="field">
-            <label htmlFor="sname">Sign it as (optional)</label>
-            <input id="sname" type="text" value={senderName} maxLength={60} onChange={(e) => setSenderName(e.target.value)} placeholder="Leave blank to stay anonymous" />
+            <label htmlFor="sname">From (optional)</label>
+            <input id="sname" type="text" value={senderName} maxLength={60} onChange={(e) => setSenderName(e.target.value)} placeholder="Leave empty to stay secret" />
           </div>
           {error && <p className="alert" role="alert">{error}</p>}
           <button className="btn block" type="submit" disabled={phase === 'saving' || disabled || words > limit}>
-            {phase === 'saving' ? 'Sealing…' : 'Send'}
+            {phase === 'saving' ? 'Sealing…' : 'Seal my wish'}
           </button>
           <p className="small" style={{ color: '#6b5a3a', marginTop: '0.8rem' }}>
-            {when === 'christmas' && !xmas.beforeChristmas ? 'Private. It is Christmas, so we text them the link right away (and email it if you added one).' : `Private. We text them the link at midnight on ${when === 'christmas' ? '25 December 2026' : '1 January 2027'} (Nairobi time), and email it too if you added an email.`}
+            {when === 'christmas' && !xmas.beforeChristmas ? 'Private. It is Christmas, so we text them the link right away (and email it if you added one).' : `Only they can read it. We send it to them at midnight on ${when === 'christmas' ? '25 December' : '1 January'}, Nairobi time.`}
           </p>
         </form>
       )}
@@ -158,12 +157,11 @@ export function GoldenEnvelope({ sessionId, disabled, onSaved, onMessageFocus }:
       {(phase === 'sealing' || phase === 'sealed') && saved && (
         <div className="stack center" style={{ marginTop: '1.5rem' }} aria-live="polite">
           <p className="success" role="status">
-            Sealed and saved for {recipientName}. Scheduled for {formatNairobi(saved.when)} (Nairobi time).
+            Sealed. {recipientName} gets it on {formatNairobi(saved.when)}, Nairobi time.
           </p>
           {phase === 'sealed' && !disabled && (
-            <button className="btn" type="button" onClick={writeAnother}>Write a new message</button>
+            <button className="btn" type="button" onClick={writeAnother}>Write another wish</button>
           )}
-          <p className="small muted">Your session timer keeps running while you write more messages.</p>
         </div>
       )}
     </div>

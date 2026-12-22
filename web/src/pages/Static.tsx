@@ -1,19 +1,14 @@
 import { PAYMENT_PROVIDER_NAME } from '../lib/api';
 import { Link } from 'react-router-dom';
-import { Story } from '../components/Story';
-import { Choices } from '../components/Choices';
-import { GoodToKnow } from '../components/GoodToKnow';
-import { useChristmas } from '../lib/christmas';
 import { RegionPriceTable } from '../components/RegionPrices';
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? 'support@thelastwish.example';
 
-function Page({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+function Page({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="section">
+    <section className="section flow">
       <div className="narrow prose">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 style={{ fontSize: 'clamp(2.2rem, 6vw, 3.4rem)' }}>{title}</h1>
+        <h1 className="page-title">{title}</h1>
         {children}
       </div>
     </section>
@@ -21,54 +16,50 @@ function Page({ eyebrow, title, children }: { eyebrow: string; title: string; ch
 }
 
 export function HowItWorks() {
-  const xmas = useChristmas();
   return (
-    <>
-      <Page eyebrow="How it works" title="One world. One queue. One moment.">
-        <p>The Last Wish has two experiences. Choose the one that fits what you want to say. You can switch later for KES 10.</p>
-        {xmas.visible && <p>Christmas edition, 20 to 26 December: choose Christmas for any private message and it opens at midnight on 25 December 2026 (or straight away if written on 25 or 26 December). On 25 and 26 December the World Queue also has a Christmas Wishes category. Everything Christmas closes at the end of 26 December.</p>}
-        <h2>The World Queue</h2>
-        <p>For messages to the world, to humanity, or to someone who may never read them.</p>
-        <ol>
-          <li>Pay KES 20 and receive a queue number in a segment of 30 people.</li>
-          <li>Segments run at the same time. Inside each segment, one person writes at a time.</li>
-          <li>Watch your position and estimated wait. We can notify you when you are almost up.</li>
-          <li>One minute before your turn, your writing room opens so you can get ready (choose a category and whether to publish).</li>
-          <li>When the countdown ends, your 2 minutes start by themselves: 1 minute in the shared queue, then 1 private minute to finish. Up to 100 words; whatever you have written is sent when time runs out. Add 2 minutes for KES 10 whenever you need.</li>
-          <li>Choose whether your message may be published. Published messages are reviewed first.</li>
-        </ol>
-        <h2>Personal Messages</h2>
-        <p>For words meant for one person: a partner, a parent, a friend, a colleague.</p>
-        <ol>
-          <li>Pay KES 20 and enter your own private room. There is no queue.</li>
-          <li>Open the golden envelope and add the recipient’s name and phone number (email is optional). At opening time we text them the private link, so you never have to send it yourself.</li>
-          <li>Write up to 100 words and press Send. The envelope only seals once your message is safely saved.</li>
-          <li>Write a new message to someone else. Your 5-minute timer keeps running; add 3 minutes for KES 10.</li>
-          <li>{xmas.visible ? 'Choose when each envelope opens: Christmas (until 26 December) or midnight on 1 January 2027 (New Year), Nairobi time. At that moment we email a private link to open it.' : 'At midnight on 1 January 2027 (Nairobi time), every envelope is sent with a private link to open it.'}</li>
-        </ol>
-        <h2>Prices</h2>
-        <RegionPriceTable />
-      </Page>
-      <section className="section" style={{ paddingTop: 0 }}><div className="container"><Story /></div></section>
-      <section className="section" style={{ paddingTop: 0 }}><div className="container"><Choices /></div></section>
-      <GoodToKnow />
-    </>
+    <section className="section flow">
+      <div className="narrow">
+        <h1 className="page-title center">How it works</h1>
+        <div className="how">
+          <h2>Send a secret wish</h2>
+          <ol className="steps">
+            <li>Pay. Your 5 minutes start when you begin writing.</li>
+            <li>Open the envelope, add their name and phone number, and write your wish.</li>
+            <li>At midnight on 1 January, Nairobi time, we send it to them.</li>
+          </ol>
+          <Link className="btn" to="/begin?choose=personal">Send a secret wish</Link>
+        </div>
+        <div className="how">
+          <h2>Tell the world</h2>
+          <ol className="steps">
+            <li>Pay and get your number in the World Queue.</li>
+            <li>When your turn comes, write for 2 minutes.</li>
+            <li>Choose whether everyone can read it on the site.</li>
+          </ol>
+          <Link className="btn ghost" to="/begin?choose=world">Tell the world</Link>
+        </div>
+        <div className="how">
+          <h2>Prices</h2>
+          <RegionPriceTable />
+        </div>
+        <p className="center"><Link to="/faq">More questions</Link></p>
+      </div>
+    </section>
   );
 }
 
 export function About() {
   return (
-    <Page eyebrow="About" title="Some words should not be left unsaid">
-      <p>Everyone has something they wish they could say before a year ends or when another begins. The Last Wish gives those words a place.</p>
-      <p>The World Queue is the shared human experience: people from many countries taking turns to speak to everyone. Personal Messages is for the things we sometimes struggle to say to one person, sealed in a golden envelope until the new year arrives.</p>
-      <p>The Last Wishes gathering runs on 30 and 31 December 2026. At midnight in Nairobi, private messages are sent and the First Wishes begin, running until 3 January 2027. The archive stays open afterwards.</p>
+    <Page title="Some words should not be left unsaid">
+      <p>Everyone has something they wish they had said before the year ended. The Last Wish gives those words a place: in one person’s hands at midnight, or in front of the whole world.</p>
+      <p>It runs from 20 December 2026 to 3 January 2027, Nairobi time. The public wishes stay here to read afterwards.</p>
     </Page>
   );
 }
 
 export function Terms() {
   return (
-    <Page eyebrow="Legal" title="Terms and conditions">
+    <Page title="Terms and conditions">
       <p className="notice">Draft for review by the organiser before launch.</p>
       <h2>The service</h2>
       <p>The Last Wish lets you buy timed writing sessions: a turn in the World Queue or a Personal Messages room. Prices are shown in Kenyan Shillings before you pay and depend on where you say you are paying from: Kenya, the rest of Africa, or outside Africa.</p>
@@ -88,7 +79,7 @@ export function Terms() {
 
 export function Privacy() {
   return (
-    <Page eyebrow="Legal" title="Privacy policy">
+    <Page title="Privacy policy">
       <p className="notice">Draft for review by the organiser before launch.</p>
       <h2>What we collect</h2>
       <ul>
@@ -111,7 +102,7 @@ export function Privacy() {
 
 export function Contact() {
   return (
-    <Page eyebrow="Support" title="Contact">
+    <Page title="Contact">
       <p>For help with a payment, a queue number or a private message, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
       <p>For payment questions, include your payment reference (it starts with LW-). Never send us your M-Pesa PIN or card details.</p>
       <p>See also the <Link to="/faq">FAQ</Link>.</p>
@@ -120,5 +111,5 @@ export function Contact() {
 }
 
 export function NotFound() {
-  return <Page eyebrow="404" title="This page drifted away"><p><Link to="/">Return home</Link></p></Page>;
+  return <Page title="This page drifted away"><p><Link to="/">Return home</Link></p></Page>;
 }

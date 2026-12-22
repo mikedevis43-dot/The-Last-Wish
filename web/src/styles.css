@@ -63,7 +63,7 @@ p { margin: 0 0 1em; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   min-height: 48px; padding: 0.8rem 1.6rem; border-radius: 999px;
-  font: 600 0.82rem/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase;
+  font: 600 1rem/1.1 var(--sans);
   text-decoration: none; cursor: pointer; border: 1px solid var(--gold);
   background: var(--gold); color: var(--night);
   transition: background 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -92,11 +92,10 @@ p { margin: 0 0 1em; }
   .nav.open { display: flex; }
   .nav a { font-size: 1rem; padding: 0.4rem 0; }
 }
-.footer { border-top: 1px solid rgba(201,162,75,0.1); padding: 3rem 0 4rem; color: var(--muted); font-size: 0.875rem; }
-.footer .container { display: grid; gap: 1.5rem; grid-template-columns: 2fr 1fr 1fr; }
-.footer a { color: var(--muted); text-decoration: none; display: block; padding: 0.55rem 0; }
+.footer { border-top: 1px solid rgba(201,162,75,0.1); padding: 1.2rem 0 1.6rem; color: var(--muted); font-size: 0.95rem; }
+.footer .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.8rem; }
+.footer a { color: var(--muted); text-decoration: none; padding: 0.7rem 0; }
 .footer a:hover { color: var(--ink); }
-@media (max-width: 760px) { .footer .container { grid-template-columns: 1fr 1fr; } .footer .container > :first-child { grid-column: 1 / -1; } }
 
 /* ---------- hero ---------- */
 .hero { min-height: calc(100svh - 64px); display: grid; place-items: center; text-align: center; padding: 3rem 0 4rem; position: relative; overflow: hidden; }
@@ -130,24 +129,6 @@ p { margin: 0 0 1em; }
 .steps li { counter-increment: step; display: flex; gap: 0.8rem; align-items: baseline; }
 .steps li::before { content: counter(step); font-family: var(--serif); color: var(--gold); font-size: 1.3rem; min-width: 1.2rem; }
 
-/* ---------- story ---------- */
-.story { position: relative; }
-.story-stage { position: relative; min-height: 320px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: radial-gradient(600px 300px at 50% 40%, rgba(201,162,75,0.12), transparent 70%), var(--night-2); display: grid; place-items: center; padding: 2rem 1.5rem; text-align: center; }
-.story-scene { animation: sceneIn 0.8s ease both; max-width: 560px; }
-.story-scene .art { font-family: var(--serif); font-size: 3.2rem; color: var(--gold-2); margin-bottom: 0.5rem; }
-.story-scene h3 { font-size: 1.8rem; }
-@keyframes sceneIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.story-controls { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap; justify-content: center; }
-.dots { display: flex; gap: 0.4rem; }
-/* 6px bar drawn inside a 28px-tall button so it is easy to tap. */
-.dot { width: 34px; height: 28px; border: 0; padding: 0; cursor: pointer; position: relative; background: none; }
-.dot::before { content: ''; position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: rgba(201,162,75,0.2); }
-.dot[aria-current='true']::before { background: rgba(201,162,75,0.35); }
-.dot .fill { position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: var(--gold); transform-origin: left; }
-.queue-art { display: flex; gap: 6px; justify-content: center; margin-bottom: 1rem; flex-wrap: wrap; }
-.queue-art i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--gold-dim); display: block; }
-.queue-art i.on { background: var(--gold); box-shadow: 0 0 12px var(--gold); }
-
 /* ---------- forms ---------- */
 label { display: block; font-size: 0.82rem; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.35rem; }
 input[type='text'], input[type='email'], input[type='tel'], input[type='password'], input[type='datetime-local'], input[type='number'], select, textarea {
@@ -179,14 +160,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 /* ---------- queue ---------- */
 .ticket { text-align: center; }
 .ticket .number { font-family: var(--serif); font-size: clamp(4rem, 18vw, 7rem); line-height: 1; color: var(--gold-2); }
-.status-pill { display: inline-block; padding: 0.3rem 0.9rem; border-radius: 999px; border: 1px solid var(--line); font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; }
+.status-pill { display: inline-block; padding: 0.3rem 0.9rem; border-radius: 999px; border: 1px solid var(--line); font-size: 0.95rem; }
 .status-pill.called { background: var(--gold); color: var(--night); animation: pulse 1.6s ease-in-out infinite; }
 .status-pill.almost { border-color: var(--gold); color: var(--gold-2); }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(201,162,75,0.5); } 50% { box-shadow: 0 0 0 10px rgba(201,162,75,0); } }
 .statgrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0.75rem; margin: 1.5rem 0; }
 .stat { border: 1px solid var(--line); border-radius: 14px; padding: 0.8rem; text-align: center; }
 .stat .v { font-family: var(--serif); font-size: 1.8rem; line-height: 1.1; }
-.stat .k { font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.stat .k { font-size: 0.9rem; color: var(--muted); }
 
 /* ---------- stream ---------- */
 .stream { columns: 3 280px; column-gap: 1.25rem; }
@@ -224,7 +205,7 @@ details p { margin-top: 0.75rem; color: #d7cfbe; }
 .admin-nav { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 1rem 0 1.5rem; }
 .admin-nav button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 0.4rem 0.9rem; cursor: pointer; }
 .admin-nav button[aria-pressed='true'] { background: var(--gold); color: var(--night); border-color: var(--gold); }
-.btn.sm { min-height: 34px; padding: 0.4rem 0.9rem; font-size: 0.7rem; }
+.btn.sm { min-height: 40px; padding: 0.5rem 1.1rem; font-size: 0.9rem; }
 .demo-banner { background: #3a2d0d; color: var(--gold-2); text-align: center; font-size: 0.8rem; padding: 0.4rem; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -237,10 +218,38 @@ details p { margin-top: 0.75rem; color: #d7cfbe; }
 .countdown-compact .countdown { margin-top: 0; }
 .countdown-compact .countdown .num { font-size: clamp(1.5rem, 5vw, 2.2rem); }
 
-.hero-story { max-width: 640px; margin: 1.6rem auto 1.8rem; text-align: left; }
 
 /* Prices by region (owner decision 22 Dec) */
 .table-wrap { overflow-x: auto; }
 .price-table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 0.75rem; font-variant-numeric: tabular-nums; }
 .price-table th, .price-table td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid rgba(212, 175, 55, 0.25); }
 .price-table th { font-weight: 500; color: var(--gold-2, #e8c766); font-size: 0.9rem; }
+
+/* ---------- simple pages: one short title, content straight below ---------- */
+.section.flow { padding: clamp(1.6rem, 5vw, 3.5rem) 0 clamp(3rem, 8vw, 5rem); min-height: calc(100svh - 150px); }
+.page-title { font-size: clamp(2.1rem, 6vw, 3.2rem); margin-bottom: 0.6em; }
+.resume { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; margin-bottom: 1.5rem; }
+.statgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.how { padding: 1.8rem 0; border-bottom: 1px solid var(--line); }
+.how h2 { font-size: 1.9rem; color: var(--gold-2); }
+.how .btn { margin-top: 1.4rem; }
+.how + p { margin-top: 1.5rem; }
+
+/* ---------- checkout ---------- */
+.dialog { position: relative; background: #0f1830; }
+.dialog h3 { font-size: 2rem; padding-right: 2.5rem; margin-bottom: 0.3em; }
+.dialog-x { position: absolute; top: 0.8rem; right: 0.8rem; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.dialog-x:hover { color: var(--ink); }
+.co-line { color: #d7cfbe; }
+.co-price { font-family: var(--serif); font-size: 3.2rem; line-height: 1; color: var(--gold-2); margin: 1.2rem 0; font-variant-numeric: lining-nums; }
+.co-price small { font-family: var(--sans); font-size: 1rem; color: var(--muted); }
+.co-from { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
+.co-from label { margin: 0; flex: none; }
+.co label { font-size: 0.95rem; letter-spacing: 0; }
+.co-foot { margin: 0.9rem 0 0; }
+.price-table td { white-space: nowrap; }
+@media (max-width: 520px) {
+  .price-table th, .price-table td { padding-inline: 0.3rem; }
+  .footer .container { justify-content: space-between; gap: 0 0.6rem; }
+  .footer { font-size: 0.875rem; }
+}

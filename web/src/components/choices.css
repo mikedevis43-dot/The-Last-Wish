@@ -1,0 +1,18 @@
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; max-width: 860px; margin: 0 auto 1.5rem; }
+.pick { display: block; padding: 0 0 1.5rem; overflow: hidden; text-align: center; color: var(--ink); font: inherit; background: #0c1326; border: 1px solid var(--line); border-radius: var(--radius); }
+button.pick { cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
+button.pick:hover { border-color: var(--gold-2); transform: translateY(-3px); }
+.pick-pic { display: block; position: relative; height: 210px; margin-bottom: 1.2rem; overflow: hidden; background: linear-gradient(180deg, #070c20, #17183a 60%, #5a3330); }
+.pick-pic.personal { background: radial-gradient(circle at 50% 60%, #4b3a26, #10152e 68%); }
+.pick-pic img { position: absolute; width: 74%; left: 13%; bottom: 9%; }
+.pick-pic .lp-skyline { z-index: 0; height: 190px; }
+.pick-name { display: block; font-family: var(--serif); font-size: 1.9rem; line-height: 1.15; color: var(--gold-2); }
+.pick-line { display: block; margin-top: 0.3rem; padding: 0 1rem; color: #cfc6b2; }
+@media (max-width: 640px) {
+  .picks { grid-template-columns: 1fr; gap: 0.9rem; }
+  .pick { padding-bottom: 1.1rem; }
+  .pick-pic { height: 140px; margin-bottom: 0.8rem; }
+  .pick-pic img { width: auto; height: 118%; left: 50%; transform: translateX(-50%); bottom: 4%; }
+  .pick-pic .lp-skyline { height: 130px; }
+  .pick-name { font-size: 1.65rem; }
+}

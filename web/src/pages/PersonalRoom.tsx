@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, kes } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { useServer, formatNairobi } from '../lib/server';
 import { SessionTimer, useRemaining } from '../components/SessionTimer';
 import { GoldenEnvelope } from '../components/GoldenEnvelope';
@@ -45,17 +45,14 @@ export function PersonalRoom() {
   const total = sess.startedAt && sess.expiresAt ? (Date.parse(sess.expiresAt) - Date.parse(sess.startedAt)) / 1000 : sess.baseSeconds;
 
   return (
-    <section className="section">
+    <section className="section flow">
       <div className="narrow stack">
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <div><p className="eyebrow">Personal Messages · Private room</p><h2 style={{ margin: 0 }}>Your golden envelope</h2></div>
+          <h1 className="page-title" style={{ margin: 0 }}>Your secret wish</h1>
           {sess.status === 'active' && <SessionTimer expiresAt={sess.expiresAt} totalSeconds={total} />}
-          {sess.status === 'ready' && <p className="small muted" style={{ margin: 0, maxWidth: 220, textAlign: 'right' }}>Your {Math.round(sess.baseSeconds / 60)}-minute timer starts when you tap the message box.</p>}
         </div>
 
-        {sess.status === 'ready' && (
-          <p className="notice">Your payment is confirmed. Open the envelope and fill in who it is for. Your <strong>{Math.round(sess.baseSeconds / 60)} minutes</strong> only start when you tap the message box, and then you can write as many private messages as you like.</p>
-        )}
+        {sess.status === 'ready' && <p className="muted">Paid. Your {Math.round(sess.baseSeconds / 60)} minutes start only when you tap the message box.</p>}
         {error && <p className="alert" role="alert">{error}</p>}
 
         {(sess.status === 'active' || sess.status === 'ready') && (
@@ -63,11 +60,11 @@ export function PersonalRoom() {
             <GoldenEnvelope sessionId={sess.id} disabled={sess.status === 'active' ? !live : busy}
               onMessageFocus={sess.status === 'ready' && !busy ? begin : undefined}
               onSaved={(m) => setSaved((s) => [m, ...s])} />
-            {holding && remaining <= 0 && <p className="notice" role="status">Your time is held while your extension payment is confirmed.</p>}
+            {holding && remaining <= 0 && <p className="notice" role="status">Your time is paused while we confirm your payment.</p>}
             {live && settings && (
               <div className="row" style={{ justifyContent: 'center' }}>
-                <button className="btn ghost" onClick={() => setCheckout('personal_extension')}>+{Math.round(settings.personalExtensionSeconds / 60)} min for {kes(settings.prices.personalExtension)}</button>
-                <button className="btn quiet" onClick={() => setCheckout('switch_to_world')}>Switch to World Queue ({kes(settings.prices.switch)})</button>
+                <button className="btn ghost" onClick={() => setCheckout('personal_extension')}>Add {Math.round(settings.personalExtensionSeconds / 60)} minutes</button>
+                <button className="linkbtn small" onClick={() => setCheckout('switch_to_world')}>Tell the world instead</button>
               </div>
             )}
           </>
@@ -75,32 +72,30 @@ export function PersonalRoom() {
 
         {['expired', 'finished', 'cancelled', 'terminated'].includes(sess.status) && (
           <div className="card stack center">
-            <h3>{sess.status === 'cancelled' ? 'You switched experiences' : 'Your time has ended'}</h3>
-            <p className="muted">Every message you saved is sealed and scheduled. You can check them any time in <Link to="/my">My messages</Link>.</p>
+            <h3>{sess.status === 'cancelled' ? 'This room is closed' : 'Your time has ended'}</h3>
+            <p className="muted">Every wish you sealed is safe. See them in <Link to="/my">My wishes</Link>.</p>
             <Link className="btn" to="/begin">Write more</Link>
           </div>
         )}
 
         {saved.length > 0 && (
           <div className="card">
-            <h3>Sealed envelopes</h3>
+            <h3>Sealed</h3>
             <ul className="facts">
               {saved.map((m) => <li key={m.messageId}><span>To {m.recipientName}</span><span>{formatNairobi(m.scheduledDispatchAt, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>)}
             </ul>
-            <p className="small muted">Saved and scheduled. We text each recipient their link at opening time (and email it if you added one). Delivery can take a little while.</p>
           </div>
         )}
-        {error && <p className="alert" role="alert">{error}</p>}
       </div>
 
       {checkout && settings && (
         <Checkout
           purpose={checkout} sessionId={sess.id}
-          title={checkout === 'personal_extension' ? 'Extend your writing time' : 'Switch to the World Queue'}
+          title={checkout === 'personal_extension' ? 'More time' : 'Tell the world instead'}
           amountMinor={checkout === 'personal_extension' ? settings.prices.personalExtension : settings.prices.switch}
           explanation={checkout === 'personal_extension'
-            ? <>Adds {Math.round(settings.personalExtensionSeconds / 60)} minutes once your payment is confirmed. Your timer is held for a few minutes while you pay.</>
-            : <>Your private room closes and any unused time is not refunded or transferred. Messages you already saved stay scheduled. You will join the World Queue at the back of the current segment, with no queue advantage.</>}
+            ? <>{Math.round(settings.personalExtensionSeconds / 60)} more minutes. Your timer pauses while you pay.</>
+            : <>This room closes and unused time is not refunded. Wishes you already sealed are still delivered. You join the back of the World Queue.</>}
           onClose={() => setCheckout(null)}
           onDone={(p) => { setCheckout(null); if (p.grantedQueueEntryId) navigate(`/queue/${p.grantedQueueEntryId}`); else load(); }}
         />

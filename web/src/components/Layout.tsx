@@ -16,33 +16,19 @@ export function Layout({ children }: { children: ReactNode }) {
           <nav id="nav" className={`nav ${open ? 'open' : ''}`} aria-label="Main">
             <NavLink to="/how-it-works">How it works</NavLink>
             <NavLink to="/wishes">Wishes</NavLink>
-            <NavLink to="/faq">FAQ</NavLink>
-            <NavLink to="/my">My messages</NavLink>
-            <Link to="/begin" className="btn sm">Enter</Link>
+            <NavLink to="/my">My wishes</NavLink>
+            <Link to="/begin" className="btn sm">Start</Link>
           </nav>
         </div>
       </header>
       <main id="main">{children}</main>
       <footer className="footer">
         <div className="container">
-          <div>
-            <div className="brand" style={{ marginBottom: '0.5rem' }}>THE LAST <span>WISH</span></div>
-            <p>One World. One Queue. One Moment.</p>
-            <p className="small">Some words should not be left unsaid.</p>
-          </div>
-          <div>
-            <Link to="/how-it-works">How it works</Link>
-            <Link to="/wishes">Last Wishes</Link>
-            <Link to="/wishes?period=first_wishes">First Wishes</Link>
-            <Link to="/archive">Archive</Link>
-            <Link to="/about">About</Link>
-          </div>
-          <div>
-            <Link to="/faq">FAQ</Link>
-            <Link to="/terms">Terms</Link>
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/contact">Contact</Link>
-          </div>
+          <Link to="/faq">Questions</Link>
+          <Link to="/contact">Contact</Link>
+          <Link to="/about">About</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
         </div>
       </footer>
     </>

@@ -26,14 +26,14 @@ export function RegionPriceTable() {
   return (
     <div className="table-wrap">
       <table className="price-table">
-        <thead><tr><th>Paying from</th><th>Entry</th><th>Extra time, switching or returning</th></tr></thead>
+        <thead><tr><th>Paying from</th><th>Entry</th><th>Extras</th></tr></thead>
         <tbody>
           <tr><td>Kenya</td><td>{x.kenya.entry}</td><td>{x.kenya.small}</td></tr>
           <tr><td>Rest of Africa</td><td>{x.africa.entry}</td><td>{x.africa.small}</td></tr>
           <tr><td>Outside Africa</td><td>{x.world.entry}</td><td>{x.world.small}</td></tr>
         </tbody>
       </table>
-      <p className="small muted">Pay by M-Pesa, Airtel Money, or a Visa or Mastercard card from any country. Prices are charged in Kenyan shillings ({x.world.entry} is {x.world.entryKes}); your bank converts them. You choose where you are paying from at checkout.</p>
+      <p className="small muted">Extras: more time, switching, or writing to the world again. Pay by M-Pesa, Airtel Money, Visa or Mastercard. Charged in Kenyan shillings ({x.world.entry} is {x.world.entryKes}).</p>
     </div>
   );
 }
